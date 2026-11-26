@@ -15,8 +15,10 @@ authors = ["lafco"]
 
 [workspace.dependencies]
 # Infra e domínio do núcleo do kangen (path relativo à raiz deste workspace).
-kangen-core = { path = "../../crates/core" }
-kangen-shared = { path = "../../crates/shared" }
+# O `version` é o guard do contrato: se o núcleo subir para 0.2.0 sem o vertical
+# acompanhar, o build quebra aqui em vez de falhar em runtime.
+kangen-core = { path = "../../crates/core", version = "0.1" }
+kangen-shared = { path = "../../crates/shared", version = "0.1" }
 
 axum = { version = "0.8", features = ["ws", "multipart"] }
 sqlx = { version = "0.8", default-features = false, features = [

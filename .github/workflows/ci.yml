@@ -1,0 +1,36 @@
+name: CI
+
+# O crate `api` depende do núcleo do kangen por path (`../../../crates/...`).
+# Por isso o CI clona o kangen e coloca este repo no layout de submodule
+# (`kangen/vendor/kangen-rpg`).
+#
+# Requer o secret `KANGEN_TOKEN`: um PAT com leitura no repo privado
+# `lafco/kangen`. Sem ele, o checkout do núcleo falha.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout do kangen (núcleo)
+        uses: actions/checkout@v4
+        with:
+          repository: lafco/kangen
+          token: ${{ secrets.KANGEN_TOKEN }}
+          path: kangen
+
+      - name: Checkout do kangen-rpg no layout de submodule
+        uses: actions/checkout@v4
+        with:
+          path: kangen/vendor/kangen-rpg
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: cargo check
+        run: cargo check --manifest-path kangen/vendor/kangen-rpg/api/Cargo.toml
+
+      - name: cargo test
+        run: cargo test --manifest-path kangen/vendor/kangen-rpg/api/Cargo.toml
