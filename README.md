@@ -31,8 +31,12 @@ monster_spells, translate, e todo o vertical de UI do perfil `dnd`.
 ## Estado
 
 Fase 1: backend extraído (rotas + tradução) e montado pelo kangen.
-Fase 2: telas movidas para cá (ficha, Mesa, modais de catálogo, bestiário,
-combate, NPC e sessões). Falta o store do perfil `dnd`, ainda no núcleo. Veja
+Fase 2: telas movidas para cá. O store fica no núcleo (decisão A), porque a UI
+de núcleo lê catálogos e sessões (`Column`, `Journal`, `NoteEmbed`,
+`CommandPalette`, `TaskModal`).
+
+Fase 1b: migrações próprias em `api/migrations`, aplicadas em
+`rpg._sqlx_migrations` pelo `kangen_rpg::migrate` no boot do kangen. Veja
 `docs/RPG-MODULE.md` no repo do kangen para o plano completo.
 
 ## Build
