@@ -1,5 +1,5 @@
 [package]
-name = "kangen-rpg"
+name = "hrpg"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

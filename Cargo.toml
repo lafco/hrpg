@@ -3,9 +3,9 @@ resolver = "2"
 members = ["api"]
 
 # O vertical do RPG (perfil `dnd`) extraído do kangen. Consumido pelo kangen
-# como submodule em `vendor/kangen-rpg` (crate path + pacote npm local).
+# como submodule em `vendor/hrpg` (crate path + pacote npm local).
 # Este workspace NÃO compila o servidor: `api/` é um crate que o kangen monta
-# no roteador dele (`merge(kangen_rpg::router())`).
+# no roteador dele (`merge(hrpg::router())`).
 
 [workspace.package]
 version = "0.1.0"

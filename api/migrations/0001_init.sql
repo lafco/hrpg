@@ -5,7 +5,7 @@
 -- passado exigiria mexer nas FKs com `projects`/`tasks` e não traz ganho.
 --
 -- Daqui em diante, as migrações do RPG entram neste diretório e são aplicadas
--- por `kangen_rpg::migrate` no boot, registradas em `rpg._sqlx_migrations`
+-- por `hrpg::migrate` no boot, registradas em `rpg._sqlx_migrations`
 -- (o `search_path` é `rpg, public`). Tabelas novas sem qualificação nascem no
 -- schema `rpg`; as existentes continuam em `public`.
 CREATE TABLE IF NOT EXISTS rpg.meta (

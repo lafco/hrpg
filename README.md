@@ -1,18 +1,18 @@
-# kangen-rpg
+# hrpg
 
 Vertical do RPG (perfil `dnd`) extraído do kangen.
 
 Este repo evolui a ficha, a Mesa, o bestiário, os catálogos e o combate de
 forma independente. O kangen continua sendo o ponto de acesso: ele consome
-este repo como submodule (`vendor/kangen-rpg`) e monta as rotas e as views
+este repo como submodule (`vendor/hrpg`) e monta as rotas e as views
 no mesmo binário e na mesma SPA.
 
 ## Estrutura
 
 | Pasta | O que é |
 |---|---|
-| `api/` | `kangen-rpg`: rotas e tradução do RPG (14 módulos + `translate.rs`). O kangen monta com `merge(kangen_rpg::router())`. |
-| `web/` | `@kangen/rpg`: telas do perfil dnd e a ficha (`sheet/*`, `autofill.ts`). Helpers de domínio e primitivos de UI ficam no `@kangen/core`. |
+| `api/` | `hrpg`: rotas e tradução do RPG (14 módulos + `translate.rs`). O kangen monta com `merge(hrpg::router())`. |
+| `web/` | `@hrpg/web`: telas do perfil dnd e a ficha (`sheet/*`, `autofill.ts`). Helpers de domínio e primitivos de UI ficam no `@kangen/core`. |
 
 As dependências de infraestrutura vêm do núcleo do kangen por path
 (`../../../crates/core` -> `kangen-core`, `../../../crates/shared` ->
@@ -36,7 +36,7 @@ de núcleo lê catálogos e sessões (`Column`, `Journal`, `NoteEmbed`,
 `CommandPalette`, `TaskModal`).
 
 Fase 1b: migrações próprias em `api/migrations`, aplicadas em
-`rpg._sqlx_migrations` pelo `kangen_rpg::migrate` no boot do kangen. Veja
+`rpg._sqlx_migrations` pelo `hrpg::migrate` no boot do kangen. Veja
 `docs/RPG-MODULE.md` no repo do kangen para o plano completo.
 
 ## Build

@@ -1,7 +1,7 @@
 //! Vertical do RPG (perfil `dnd`): rotas, regras e tradução do bestiário.
 //!
 //! O crate não sobe servidor próprio. O `kangen-server` monta este roteador
-//! dentro de `/api/v1` (`merge(kangen_rpg::router())`), herdando o guard de
+//! dentro de `/api/v1` (`merge(hrpg::router())`), herdando o guard de
 //! token e o estado da aplicação.
 //!
 //! A fronteira com o núcleo é o crate `kangen-core` (estado, erros, config e
