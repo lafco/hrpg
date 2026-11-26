@@ -1,0 +1,11 @@
+{
+  "name": "@kangen/rpg",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Vertical do RPG (perfil dnd): componentes Svelte, libs da ficha e views.",
+  "main": "src/index.ts",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}
