@@ -12,7 +12,7 @@ no mesmo binário e na mesma SPA.
 | Pasta | O que é |
 |---|---|
 | `api/` | `kangen-rpg`: rotas e tradução do RPG (14 módulos + `translate.rs`). O kangen monta com `merge(kangen_rpg::router())`. |
-| `web/` | `@kangen/rpg`: componentes Svelte, libs da ficha e views. |
+| `web/` | `@kangen/rpg`: telas do perfil dnd e a ficha (`sheet/*`, `autofill.ts`). Helpers de domínio e primitivos de UI ficam no `@kangen/core`. |
 
 As dependências de infraestrutura vêm do núcleo do kangen por path
 (`../../../crates/core` -> `kangen-core`, `../../../crates/shared` ->
@@ -30,9 +30,10 @@ monster_spells, translate, e todo o vertical de UI do perfil `dnd`.
 
 ## Estado
 
-Fase 1: backend extraído (rotas + tradução) e montado pelo kangen. Frontend
-ainda vive no kangen (fase 2). Veja `docs/RPG-MODULE.md` no repo do kangen para
-o plano completo.
+Fase 1: backend extraído (rotas + tradução) e montado pelo kangen.
+Fase 2: telas movidas para cá (ficha, Mesa, modais de catálogo, bestiário,
+combate, NPC e sessões). Falta o store do perfil `dnd`, ainda no núcleo. Veja
+`docs/RPG-MODULE.md` no repo do kangen para o plano completo.
 
 ## Build
 
