@@ -606,9 +606,10 @@ pub async fn give_loot_to_character(
     for (title, quantity) in &items {
         position += 1;
         sqlx::query(
-            "INSERT INTO character_entries (character_id, kind, name, quantity, position) \
-             VALUES ($1, 'equipment', $2, $3, $4)",
+            "INSERT INTO character_entries (id, character_id, kind, name, quantity, position) \
+             VALUES ($1, $2, 'equipment', $3, $4, $5)",
         )
+        .bind(Uuid::new_v4())
         .bind(payload.character_id)
         .bind(title)
         .bind(quantity.max(&1))

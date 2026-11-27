@@ -115,9 +115,10 @@ pub async fn list_spells(
         qb.push(" AND school = ").push_bind(school);
     }
     if let Some(class) = filter.class.filter(|class| !class.is_empty()) {
-        qb.push(" AND classes @> ARRAY[")
+        // Coluna virou TEXT (JSON): pertinência por `instr`, não por `@>`.
+        qb.push(" AND instr(classes, '\"' || ")
             .push_bind(class)
-            .push("]::text[]");
+            .push(" || '\"') > 0");
     }
     if filter.ritual.unwrap_or(false) {
         qb.push(" AND ritual");
