@@ -23,7 +23,7 @@ kangen-shared = { path = "../../crates/shared", version = "0.1" }
 axum = { version = "0.8", features = ["ws", "multipart"] }
 sqlx = { version = "0.8", default-features = false, features = [
     "runtime-tokio",
-    "postgres",
+    "sqlite",
     "uuid",
     "chrono",
     "json",

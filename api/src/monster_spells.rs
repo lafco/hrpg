@@ -12,7 +12,7 @@ use kangen_core::state::AppState;
 /// Vínculo já resolvido com o que o chip precisa do catálogo.
 const COLUMNS: &str = "ms.id, ms.monster_id, ms.spell_id, ms.usage, ms.slots, ms.position, \
      s.name, s.level, s.school, s.concentration, s.ritual, \
-     nullif(s.translation->>'name', '') AS translated_name";
+     nullif(json_extract(s.translation, '$.name'), '') AS translated_name";
 
 const FROM: &str = "FROM monster_spells ms JOIN spells s ON s.id = ms.spell_id";
 
@@ -62,9 +62,9 @@ pub async fn add_monster_spell(
     let id: Uuid = sqlx::query_scalar(
         "INSERT INTO monster_spells (id, monster_id, spell_id, usage, slots, position) \
          VALUES ($1, $2, $3, $4, $5, \
-             (SELECT COALESCE(MAX(position), 0) + 1 FROM monster_spells WHERE monster_id = $2)) \
+             (SELECT CAST(COALESCE(MAX(position), 0) AS REAL) + 1 FROM monster_spells WHERE monster_id = $2)) \
          ON CONFLICT (monster_id, spell_id, usage) \
-         DO UPDATE SET slots = EXCLUDED.slots, updated_at = now() \
+         DO UPDATE SET slots = EXCLUDED.slots, updated_at = CURRENT_TIMESTAMP \
          RETURNING id",
     )
     .bind(Uuid::new_v4())
@@ -93,8 +93,8 @@ pub async fn update_monster_spell(
 ) -> AppResult<Json<MonsterSpell>> {
     let monster_id = monster_of_link(&state, id).await?;
 
-    let mut qb = sqlx::QueryBuilder::<sqlx::Postgres>::new(
-        "UPDATE monster_spells SET updated_at = now()",
+    let mut qb = sqlx::QueryBuilder::<sqlx::Sqlite>::new(
+        "UPDATE monster_spells SET updated_at = CURRENT_TIMESTAMP",
     );
     if let Some(usage) = payload.usage {
         let usage = usage.trim().to_string();

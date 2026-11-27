@@ -8,7 +8,7 @@ use kangen_shared::{
 };
 use serde::Deserialize;
 use serde_json::{json, Value};
-use sqlx::{Postgres, QueryBuilder};
+use sqlx::{Sqlite, QueryBuilder};
 use uuid::Uuid;
 
 use kangen_core::error::{AppError, AppResult};
@@ -67,7 +67,7 @@ pub async fn list_monsters(
     Query(filter): Query<MonsterFilter>,
 ) -> AppResult<Json<Vec<MonsterSummary>>> {
     let mut qb =
-        QueryBuilder::<Postgres>::new(format!("SELECT {SUMMARY_COLUMNS} FROM monsters WHERE TRUE"));
+        QueryBuilder::<Sqlite>::new(format!("SELECT {SUMMARY_COLUMNS} FROM monsters WHERE TRUE"));
 
     match filter.project_id {
         Some(project_id) if filter.homebrew.unwrap_or(false) => {
@@ -112,9 +112,10 @@ pub async fn list_monsters(
         qb.push(" AND size = ").push_bind(size);
     }
     if let Some(environment) = filter.environment.filter(|value| !value.is_empty()) {
-        qb.push(" AND environment @> ARRAY[")
+        // Coluna virou TEXT (JSON): pertinência por `instr`, não por `@>`.
+        qb.push(" AND instr(environment, '\"' || ")
             .push_bind(environment)
-            .push("]::text[]");
+            .push(" || '\"') > 0");
     }
     if let Some(family) = filter.family.filter(|value| !value.is_empty()) {
         qb.push(" AND family = ").push_bind(family);
@@ -167,7 +168,7 @@ pub async fn create_monster(
     }
 
     let position = sqlx::query_scalar::<_, f64>(
-        "SELECT COALESCE(MAX(position), 0) + 1 FROM monsters \
+        "SELECT CAST(COALESCE(MAX(position), 0) AS REAL) + 1 FROM monsters \
          WHERE project_id IS NOT DISTINCT FROM $1 AND NOT archived",
     )
     .bind(payload.project_id)
@@ -257,7 +258,7 @@ pub async fn duplicate_monster(
             legendary_actions, legendary_uses, legendary_uses_lair, lair_actions, \
             regional_effects, translation, translated_at, notes, portrait_url, color, position \
          ) \
-         SELECT gen_random_uuid(), $2, name, size, kind, type_tags, alignment, family, source, \
+         SELECT randomblob(16), $2, name, size, kind, type_tags, alignment, family, source, \
             source_page, cr, cr_value, xp, xp_lair, proficiency_bonus, ac, ac_note, hp_average, \
             hp_formula, initiative_bonus, speed, strength, dexterity, constitution, \
             intelligence, wisdom, charisma, saves, skills, passive_perception, resistances, \
@@ -265,7 +266,7 @@ pub async fn duplicate_monster(
             environment, treasure, traits, actions, bonus_actions, reactions, \
             legendary_actions, legendary_uses, legendary_uses_lair, lair_actions, \
             regional_effects, translation, translated_at, notes, portrait_url, color, \
-            (SELECT COALESCE(MAX(position), 0) + 1 FROM monsters \
+            (SELECT CAST(COALESCE(MAX(position), 0) AS REAL) + 1 FROM monsters \
              WHERE project_id = $2 AND NOT archived) \
          FROM monsters WHERE id = $1 \
          RETURNING *",
@@ -280,7 +281,7 @@ pub async fn duplicate_monster(
     // mexer na ficha do bestiário global.
     sqlx::query(
         "INSERT INTO monster_spells (id, monster_id, spell_id, usage, slots, position) \
-         SELECT gen_random_uuid(), $2, spell_id, usage, slots, position \
+         SELECT randomblob(16), $2, spell_id, usage, slots, position \
          FROM monster_spells WHERE monster_id = $1 \
          ON CONFLICT (monster_id, spell_id, usage) DO NOTHING",
     )
@@ -347,7 +348,7 @@ pub async fn translate_monster_name(
 
     let translation = sqlx::query_scalar::<_, Value>(
         "UPDATE monsters \
-         SET translation = translation || jsonb_build_object('name', $2::text), updated_at = now() \
+         SET translation = json_set(translation, '$.name', $2), updated_at = CURRENT_TIMESTAMP \
          WHERE id = $1 RETURNING translation",
     )
     .bind(id)
@@ -420,7 +421,7 @@ fn derive_from_cr(patch: &mut MonsterPatch) -> AppResult<()> {
 async fn apply_patch(state: &AppState, id: Uuid, mut patch: MonsterPatch) -> AppResult<Monster> {
     derive_from_cr(&mut patch)?;
 
-    let mut qb = QueryBuilder::<Postgres>::new("UPDATE monsters SET updated_at = now()");
+    let mut qb = QueryBuilder::<Sqlite>::new("UPDATE monsters SET updated_at = CURRENT_TIMESTAMP");
 
     if let Some(size) = patch.size {
         let size = size.trim().to_uppercase();
@@ -437,11 +438,11 @@ async fn apply_patch(state: &AppState, id: Uuid, mut patch: MonsterPatch) -> App
         qb.push(", kind = ").push_bind(kind);
     }
     if let Some(tags) = patch.type_tags {
-        qb.push(", type_tags = ").push_bind(clean_list(tags, true));
+        qb.push(", type_tags = ").push_bind(sqlx::types::Json(clean_list(tags, true)));
     }
     if let Some(alignment) = patch.alignment {
         qb.push(", alignment = ")
-            .push_bind(clean_list(alignment, true));
+            .push_bind(sqlx::types::Json(clean_list(alignment, true)));
     }
     if let Some(family) = patch.family {
         qb.push(", family = ").push_bind(family.trim().to_string());
@@ -546,7 +547,7 @@ async fn apply_patch(state: &AppState, id: Uuid, mut patch: MonsterPatch) -> App
     ] {
         if let Some(value) = value {
             qb.push(format!(", {column} = "))
-                .push_bind(clean_list(value, false));
+                .push_bind(sqlx::types::Json(clean_list(value, false)));
         }
     }
     for (column, value) in [
@@ -583,7 +584,7 @@ async fn apply_patch(state: &AppState, id: Uuid, mut patch: MonsterPatch) -> App
             qb.push(", translated_at = NULL");
         } else {
             qb.push(", translation = ").push_bind(translation);
-            qb.push(", translated_at = now()");
+            qb.push(", translated_at = CURRENT_TIMESTAMP");
         }
     }
     if let Some(notes) = patch.notes {

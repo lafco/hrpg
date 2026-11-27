@@ -9,7 +9,7 @@ use kangen_shared::{
     UpdateCharacterEntry, ABILITIES, SPELL_LEVELS,
 };
 use serde_json::{Map, Value};
-use sqlx::{Postgres, QueryBuilder};
+use sqlx::{Sqlite, QueryBuilder};
 use std::collections::HashMap;
 use uuid::Uuid;
 
@@ -41,26 +41,26 @@ pub async fn create_character(
     validate_level(level)?;
 
     let position = sqlx::query_scalar::<_, f64>(
-        "SELECT COALESCE(MAX(position), 0) + 1 FROM characters \
+        "SELECT CAST(COALESCE(MAX(position), 0) AS REAL) + 1 FROM characters \
          WHERE campaign_id IS NOT DISTINCT FROM $1 AND NOT archived",
     )
     .bind(payload.campaign_id)
     .fetch_one(&state.pool)
     .await?;
 
-    // A classe digitada no cadastro já entra vinculada ao catálogo, pelo mesmo
-    // casamento sem acento que a migração `0064` usa para as fichas antigas.
+    // A classe digitada no cadastro já entra vinculada ao catálogo.
     // Sem casamento, a ficha nasce com classe escrita à mão (`class_id` nulo).
+    // O SQLite não tem `unaccent`: o casamento é por caixa e espaço, então
+    // "Bárbaro" e "Barbaro" deixam de casar.
     let character = sqlx::query_as::<_, Character>(
         "INSERT INTO characters (id, campaign_id, name, class, level, class_id, position) \
          VALUES ( \
              $1, $2, $3, $4, $5, \
              ( \
                  SELECT d.id FROM dnd_classes d \
-                 WHERE lower(public.kangen_unaccent(btrim(d.name))) \
-                        = lower(public.kangen_unaccent(btrim($4))) \
-                    OR lower(public.kangen_unaccent(btrim(d.translation ->> 'name'))) \
-                        = lower(public.kangen_unaccent(btrim($4))) \
+                 WHERE lower(trim(d.name)) = lower(trim($4)) \
+                    OR lower(trim(json_extract(d.translation, '$.name'))) \
+                        = lower(trim($4)) \
                  ORDER BY d.archived, d.name \
                  LIMIT 1 \
              ), \
@@ -92,7 +92,7 @@ pub async fn update_character(
     Path(id): Path<Uuid>,
     Json(payload): Json<UpdateCharacter>,
 ) -> AppResult<Json<Character>> {
-    let mut qb = QueryBuilder::<Postgres>::new("UPDATE characters SET updated_at = now()");
+    let mut qb = QueryBuilder::<Sqlite>::new("UPDATE characters SET updated_at = CURRENT_TIMESTAMP");
 
     if let Some(name) = payload.name {
         let name = name.trim().to_string();
@@ -492,7 +492,7 @@ pub async fn create_entry(
         Some(position) => position,
         None => {
             sqlx::query_scalar::<_, i32>(
-                "SELECT COALESCE(MAX(position), 0) + 1 FROM character_entries \
+                "SELECT CAST(COALESCE(MAX(position), 0) AS INTEGER) + 1 FROM character_entries \
                  WHERE character_id = $1 AND kind = $2",
             )
             .bind(character_id)
@@ -638,14 +638,19 @@ pub async fn reconcile_entries(
     if !payload.remove.is_empty() {
         // Só linha derivada sai por aqui: o `origin_key` não nulo é a garantia
         // de que o recálculo nunca apaga o que o jogador escreveu.
-        sqlx::query(
-            "DELETE FROM character_entries \
-             WHERE character_id = $1 AND id = ANY($2) AND origin_key IS NOT NULL",
-        )
-        .bind(character_id)
-        .bind(&payload.remove)
-        .execute(&mut *tx)
-        .await?;
+        // SQLite não tem `= ANY(array)`: os ids viram uma lista de
+        // placeholders montada no QueryBuilder.
+        let mut qb = QueryBuilder::<Sqlite>::new(
+            "DELETE FROM character_entries WHERE character_id = ",
+        );
+        qb.push_bind(character_id);
+        qb.push(" AND origin_key IS NOT NULL AND id IN (");
+        let mut lista = qb.separated(", ");
+        for id in &payload.remove {
+            lista.push_bind(*id);
+        }
+        lista.push_unseparated(")");
+        qb.build().execute(&mut *tx).await?;
     }
     tx.commit().await?;
 
@@ -668,7 +673,7 @@ pub async fn update_entry(
     Path(id): Path<Uuid>,
     Json(payload): Json<UpdateCharacterEntry>,
 ) -> AppResult<Json<CharacterEntry>> {
-    let mut qb = QueryBuilder::<Postgres>::new("UPDATE character_entries SET updated_at = now()");
+    let mut qb = QueryBuilder::<Sqlite>::new("UPDATE character_entries SET updated_at = CURRENT_TIMESTAMP");
 
     if let Some(kind) = payload.kind {
         let kind = kind.trim().to_string();
@@ -976,10 +981,13 @@ async fn spell_stats(
     if spell_ids.is_empty() {
         return Ok(HashMap::new());
     }
-    let spells = sqlx::query_as::<_, Spell>("SELECT * FROM spells WHERE id = ANY($1)")
-        .bind(spell_ids)
-        .fetch_all(&state.pool)
-        .await?;
+    let mut qb = QueryBuilder::<Sqlite>::new("SELECT * FROM spells WHERE id IN (");
+    let mut lista = qb.separated(", ");
+    for id in spell_ids {
+        lista.push_bind(*id);
+    }
+    lista.push_unseparated(")");
+    let spells = qb.build_query_as::<Spell>().fetch_all(&state.pool).await?;
     Ok(spells
         .into_iter()
         .map(|spell| {
@@ -1060,7 +1068,7 @@ async fn spell_for_entry(state: &AppState, spell_id: Uuid) -> AppResult<Spell> {
 /// Nome do talento do catálogo, na tradução quando existir.
 async fn feat_for_entry(state: &AppState, feat_id: Uuid) -> AppResult<String> {
     sqlx::query_scalar::<_, String>(
-        "SELECT COALESCE(NULLIF(translation->>'name', ''), name) \
+        "SELECT COALESCE(NULLIF(json_extract(translation, '$.name'), ''), name) \
            FROM dnd_feats WHERE id = $1",
     )
     .bind(feat_id)
@@ -1095,7 +1103,7 @@ async fn species_for_entry(state: &AppState, species_id: Uuid) -> AppResult<()> 
 /// usa o nome traduzido quando existir, como a aba Itens.
 async fn item_for_entry(state: &AppState, item_id: Uuid) -> AppResult<String> {
     sqlx::query_scalar::<_, String>(
-        "SELECT COALESCE(NULLIF(translation->>'name', ''), name) \
+        "SELECT COALESCE(NULLIF(json_extract(translation, '$.name'), ''), name) \
            FROM dnd_items WHERE id = $1",
     )
     .bind(item_id)

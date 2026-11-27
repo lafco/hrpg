@@ -2,7 +2,7 @@ use axum::extract::{Path, State};
 use axum::Json;
 use kangen_shared::{Action, ChangeEvent, DndItem, DndItemPatch, DndItemSummary, Entity};
 use serde_json::Value;
-use sqlx::{Postgres, QueryBuilder};
+use sqlx::{Sqlite, QueryBuilder};
 use uuid::Uuid;
 
 use kangen_core::error::{AppError, AppResult};
@@ -19,7 +19,7 @@ pub async fn list_items(State(state): State<AppState>) -> AppResult<Json<Vec<Dnd
                 attunement, weight, value_cp, damage, range, properties, mastery,
                 armor_class, strength_req, stealth_disadvantage, color, position,
                 archived, updated_at, translated_at,
-                NULLIF(translation->>'name', '') AS translated_name
+                NULLIF(json_extract(translation, '$.name'), '') AS translated_name
            FROM dnd_items
           ORDER BY archived, position, kind, item_type, lower(name)",
     )
@@ -73,7 +73,7 @@ pub async fn update_item(
     Path(id): Path<Uuid>,
     Json(patch): Json<DndItemPatch>,
 ) -> AppResult<Json<DndItem>> {
-    let mut qb = QueryBuilder::<Postgres>::new("UPDATE dnd_items SET updated_at = now()");
+    let mut qb = QueryBuilder::<Sqlite>::new("UPDATE dnd_items SET updated_at = CURRENT_TIMESTAMP");
 
     if let Some(notes) = patch.notes {
         qb.push(", notes = ").push_bind(notes);

@@ -6,7 +6,7 @@ use kangen_shared::{
     NpcSheet, NpcSpell, UpdateNpcSheet, UpdateNpcSpell,
 };
 use serde::Deserialize;
-use sqlx::{Postgres, QueryBuilder};
+use sqlx::{Sqlite, QueryBuilder};
 use uuid::Uuid;
 
 use kangen_core::error::{AppError, AppResult};
@@ -27,7 +27,7 @@ pub async fn list_sheets(
     State(state): State<AppState>,
     Query(filter): Query<NpcFilter>,
 ) -> AppResult<Json<Vec<NpcSheet>>> {
-    let mut qb = QueryBuilder::<Postgres>::new(
+    let mut qb = QueryBuilder::<Sqlite>::new(
         "SELECT n.*, m.name AS monster_name, m.cr AS monster_cr, \
                 local.title AS place_title, faccao.title AS faction_title \
          FROM npc_sheets n \
@@ -81,7 +81,7 @@ pub async fn upsert_sheet(
     .rows_affected()
         > 0;
 
-    let mut qb = QueryBuilder::<Postgres>::new("UPDATE npc_sheets SET updated_at = now()");
+    let mut qb = QueryBuilder::<Sqlite>::new("UPDATE npc_sheets SET updated_at = CURRENT_TIMESTAMP");
 
     if let Some(value) = payload.alias {
         qb.push(", alias = ").push_bind(value.trim().to_string());
@@ -252,7 +252,7 @@ async fn fetch_sheet(state: &AppState, task_id: Uuid) -> AppResult<NpcSheet> {
 /// Vínculo já resolvido com o que o chip precisa do catálogo.
 const SPELL_COLUMNS: &str = "ns.id, ns.npc_sheet_id, ns.spell_id, ns.usage, ns.position, \
      s.name, s.level, s.school, s.concentration, s.ritual, \
-     nullif(s.translation->>'name', '') AS translated_name";
+     nullif(json_extract(s.translation, '$.name'), '') AS translated_name";
 
 const SPELL_FROM: &str = "FROM npc_sheet_spells ns JOIN spells s ON s.id = ns.spell_id";
 
@@ -288,7 +288,7 @@ pub async fn add_npc_spell(
 
     let sheet_id: Uuid = sqlx::query_scalar(
         "INSERT INTO npc_sheets (id, task_id) VALUES ($1, $2) \
-         ON CONFLICT (task_id) DO UPDATE SET updated_at = now() \
+         ON CONFLICT (task_id) DO UPDATE SET updated_at = CURRENT_TIMESTAMP \
          RETURNING id",
     )
     .bind(Uuid::new_v4())
@@ -300,9 +300,9 @@ pub async fn add_npc_spell(
     let id: Uuid = sqlx::query_scalar(
         "INSERT INTO npc_sheet_spells (id, npc_sheet_id, spell_id, usage, position) \
          VALUES ($1, $2, $3, $4, \
-             (SELECT COALESCE(MAX(position), 0) + 1 FROM npc_sheet_spells \
+             (SELECT CAST(COALESCE(MAX(position), 0) AS REAL) + 1 FROM npc_sheet_spells \
               WHERE npc_sheet_id = $2)) \
-         ON CONFLICT (npc_sheet_id, spell_id, usage) DO UPDATE SET updated_at = now() \
+         ON CONFLICT (npc_sheet_id, spell_id, usage) DO UPDATE SET updated_at = CURRENT_TIMESTAMP \
          RETURNING id",
     )
     .bind(Uuid::new_v4())
@@ -331,7 +331,7 @@ pub async fn update_npc_spell(
     let task_id = task_of_npc_spell(&state, id).await?;
 
     let mut qb =
-        sqlx::QueryBuilder::<Postgres>::new("UPDATE npc_sheet_spells SET updated_at = now()");
+        sqlx::QueryBuilder::<Sqlite>::new("UPDATE npc_sheet_spells SET updated_at = CURRENT_TIMESTAMP");
     if let Some(usage) = payload.usage {
         let usage = usage.trim().to_string();
         if usage.is_empty() {

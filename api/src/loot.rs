@@ -4,7 +4,7 @@ use axum::Json;
 use kangen_shared::{
     Action, AddLootItem, ChangeEvent, Entity, LootItem, UpdateLootItem,
 };
-use sqlx::Postgres;
+use sqlx::Sqlite;
 use uuid::Uuid;
 
 use kangen_core::error::{AppError, AppResult};
@@ -13,7 +13,7 @@ use kangen_core::state::AppState;
 /// Colunas do item de loot, já com o nome do item do catálogo (em português
 /// quando a tradução existe).
 const COLUMNS: &str = "li.id, li.task_id, li.item_id, li.quantity, li.position, \
-     COALESCE(NULLIF(i.translation->>'name', ''), i.name) AS name, \
+     COALESCE(NULLIF(json_extract(i.translation, '$.name'), ''), i.name) AS name, \
      li.created_at, li.updated_at";
 
 /// Lista o loot do encontro, na ordem em que foi montado.
@@ -68,10 +68,10 @@ pub async fn add_loot_item(
     let id: Uuid = sqlx::query_scalar(
         "INSERT INTO loot_items (id, task_id, item_id, quantity, position) \
          VALUES ($1, $2, $3, $4, \
-             (SELECT COALESCE(MAX(position), 0) + 1 FROM loot_items WHERE task_id = $2)) \
+             (SELECT CAST(COALESCE(MAX(position), 0) AS REAL) + 1 FROM loot_items WHERE task_id = $2)) \
          ON CONFLICT (task_id, item_id) \
          DO UPDATE SET quantity = loot_items.quantity + EXCLUDED.quantity, \
-                       updated_at = now() \
+                       updated_at = CURRENT_TIMESTAMP \
          RETURNING id",
     )
     .bind(Uuid::new_v4())
@@ -92,7 +92,7 @@ pub async fn update_loot_item(
     Path(id): Path<Uuid>,
     Json(payload): Json<UpdateLootItem>,
 ) -> AppResult<Json<LootItem>> {
-    let mut qb = sqlx::QueryBuilder::<Postgres>::new("UPDATE loot_items SET updated_at = now()");
+    let mut qb = sqlx::QueryBuilder::<Sqlite>::new("UPDATE loot_items SET updated_at = CURRENT_TIMESTAMP");
     if let Some(quantity) = payload.quantity {
         if quantity < 1 {
             return Err(AppError::BadRequest(
@@ -153,7 +153,7 @@ async fn refresh_total(state: &AppState, task_id: Uuid, project_id: Uuid) -> App
     sqlx::query(
         "UPDATE tasks SET loot_count = COALESCE( \
              (SELECT SUM(quantity) FROM loot_items WHERE task_id = $1), 0), \
-         updated_at = now() \
+         updated_at = CURRENT_TIMESTAMP \
          WHERE id = $1",
     )
     .bind(task_id)

@@ -7,7 +7,7 @@ use kangen_shared::{
 };
 use serde::Deserialize;
 use serde_json::Value;
-use sqlx::{Postgres, QueryBuilder};
+use sqlx::{Sqlite, QueryBuilder};
 use uuid::Uuid;
 
 use kangen_core::error::{AppError, AppResult};
@@ -24,7 +24,7 @@ use kangen_core::state::AppState;
 const SUMMARY_COLUMNS: &str = "id, project_id, name, source, source_page, level, school, \
      casting_time, range, duration, concentration, ritual, damage_types, saving_throw, classes, \
      subclasses, color, position, archived, translated_at, updated_at, body, attack, \
-     NULLIF(translation->>'name', '') AS translated_name";
+     NULLIF(json_extract(translation, '$.name'), '') AS translated_name";
 
 /// Filtro do catálogo de magias.
 #[derive(Debug, Default, Deserialize)]
@@ -72,7 +72,7 @@ pub async fn list_spells(
     Query(filter): Query<SpellFilter>,
 ) -> AppResult<Json<Vec<SpellSummary>>> {
     let mut qb =
-        QueryBuilder::<Postgres>::new(format!("SELECT {SUMMARY_COLUMNS} FROM spells WHERE TRUE"));
+        QueryBuilder::<Sqlite>::new(format!("SELECT {SUMMARY_COLUMNS} FROM spells WHERE TRUE"));
 
     match filter.project_id {
         Some(project_id) if filter.homebrew.unwrap_or(false) => {
@@ -167,7 +167,7 @@ pub async fn create_spell(
     }
 
     let position = sqlx::query_scalar::<_, f64>(
-        "SELECT COALESCE(MAX(position), 0) + 1 FROM spells \
+        "SELECT CAST(COALESCE(MAX(position), 0) AS REAL) + 1 FROM spells \
          WHERE project_id IS NOT DISTINCT FROM $1 AND NOT archived",
     )
     .bind(payload.project_id)
@@ -252,11 +252,11 @@ pub async fn duplicate_spell(
             damage_types, conditions, classes, subclasses, body, higher_level, translation, translated_at, \
             notes, color, position \
          ) \
-         SELECT gen_random_uuid(), $2, name, source, source_page, level, school, casting_time, \
+         SELECT randomblob(16), $2, name, source, source_page, level, school, casting_time, \
             range, components, material, duration, concentration, ritual, attack, saving_throw, \
             damage_types, conditions, classes, subclasses, body, higher_level, translation, translated_at, \
             notes, color, \
-            (SELECT COALESCE(MAX(position), 0) + 1 FROM spells \
+            (SELECT CAST(COALESCE(MAX(position), 0) AS REAL) + 1 FROM spells \
              WHERE project_id = $2 AND NOT archived) \
          FROM spells WHERE id = $1 \
          RETURNING *",
@@ -324,7 +324,7 @@ where
 
 /// Aplica um patch e devolve a linha atualizada. Sem nenhum campo, só relê.
 async fn apply_patch(state: &AppState, id: Uuid, patch: SpellPatch) -> AppResult<Spell> {
-    let mut qb = QueryBuilder::<Postgres>::new("UPDATE spells SET updated_at = now()");
+    let mut qb = QueryBuilder::<Sqlite>::new("UPDATE spells SET updated_at = CURRENT_TIMESTAMP");
 
     if let Some(source) = patch.source {
         qb.push(", source = ").push_bind(source.trim().to_string());
@@ -373,7 +373,7 @@ async fn apply_patch(state: &AppState, id: Uuid, patch: SpellPatch) -> AppResult
     ] {
         if let Some(value) = value {
             qb.push(format!(", {column} = "))
-                .push_bind(clean_list(value));
+                .push_bind(sqlx::types::Json(clean_list(value)));
         }
     }
     if let Some(body) = patch.body {
@@ -390,7 +390,7 @@ async fn apply_patch(state: &AppState, id: Uuid, patch: SpellPatch) -> AppResult
             qb.push(", translated_at = NULL");
         } else {
             qb.push(", translation = ").push_bind(translation);
-            qb.push(", translated_at = now()");
+            qb.push(", translated_at = CURRENT_TIMESTAMP");
         }
     }
     if let Some(notes) = patch.notes {

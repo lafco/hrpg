@@ -7,7 +7,7 @@ use kangen_shared::{
     RollInitiative, UpdateCombat, UpdateCombatant,
 };
 use serde::Deserialize;
-use sqlx::{Postgres, QueryBuilder, Transaction};
+use sqlx::{Sqlite, QueryBuilder, Transaction};
 use uuid::Uuid;
 
 use kangen_core::error::{AppError, AppResult};
@@ -29,7 +29,7 @@ pub async fn list_combats(
     State(state): State<AppState>,
     Query(filters): Query<CombatFilters>,
 ) -> AppResult<Json<Vec<Combat>>> {
-    let mut qb = QueryBuilder::<Postgres>::new("SELECT * FROM combats WHERE true");
+    let mut qb = QueryBuilder::<Sqlite>::new("SELECT * FROM combats WHERE true");
     if let Some(status) = filters.status {
         qb.push(" AND status = ").push_bind(status);
     }
@@ -193,7 +193,7 @@ pub async fn update_combat(
     Json(payload): Json<UpdateCombat>,
 ) -> AppResult<Json<Combat>> {
     let current = fetch_combat(&state, id).await?;
-    let mut qb = QueryBuilder::<Postgres>::new("UPDATE combats SET updated_at = now()");
+    let mut qb = QueryBuilder::<Sqlite>::new("UPDATE combats SET updated_at = CURRENT_TIMESTAMP");
 
     if let Some(name) = payload.name {
         qb.push(", name = ").push_bind(name.trim().to_string());
@@ -231,7 +231,7 @@ pub async fn update_combat(
         qb.push(", status = ")
             .push_bind(status.to_string())
             .push(if status == "finished" {
-                ", finished_at = now()"
+                ", finished_at = CURRENT_TIMESTAMP"
             } else {
                 ", finished_at = NULL"
             });
@@ -291,7 +291,7 @@ pub async fn create_combatant(
     }
 
     let mut position: f64 = sqlx::query_scalar(
-        "SELECT COALESCE(MAX(position), 0) FROM combatants WHERE combat_id = $1",
+        "SELECT CAST(COALESCE(MAX(position), 0) AS REAL) FROM combatants WHERE combat_id = $1",
     )
     .bind(id)
     .fetch_one(&state.pool)
@@ -405,7 +405,7 @@ pub async fn roll_initiative(
     } in payload.rolls
     {
         sqlx::query(
-            "UPDATE combatants SET initiative = $3, updated_at = now() \
+            "UPDATE combatants SET initiative = $3, updated_at = CURRENT_TIMESTAMP \
              WHERE id = $1 AND combat_id = $2",
         )
         .bind(combatant_id)
@@ -428,7 +428,7 @@ pub async fn update_combatant(
 ) -> AppResult<Json<Combatant>> {
     let current = fetch_combatant(&state, id).await?;
 
-    let mut qb = QueryBuilder::<Postgres>::new("UPDATE combatants SET updated_at = now()");
+    let mut qb = QueryBuilder::<Sqlite>::new("UPDATE combatants SET updated_at = CURRENT_TIMESTAMP");
     if let Some(name) = payload.name {
         let name = name.trim().to_string();
         if name.is_empty() {
@@ -533,7 +533,7 @@ pub async fn damage_combatant(
     let defeated = hp_current <= 0;
 
     sqlx::query(
-        "UPDATE combatants SET hp_current = $2, hp_temp = $3, defeated = $4, updated_at = now() \
+        "UPDATE combatants SET hp_current = $2, hp_temp = $3, defeated = $4, updated_at = CURRENT_TIMESTAMP \
          WHERE id = $1",
     )
     .bind(id)
@@ -577,7 +577,7 @@ pub async fn give_loot_to_character(
     let (character_name, character_campaign) = character.ok_or(AppError::NotFound)?;
 
     let items = sqlx::query_as::<_, (String, i32)>(
-        "SELECT COALESCE(NULLIF(i.translation->>'name', ''), i.name), li.quantity \
+        "SELECT COALESCE(NULLIF(json_extract(i.translation, '$.name'), ''), i.name), li.quantity \
          FROM loot_items li JOIN dnd_items i ON i.id = li.item_id \
          WHERE li.task_id = $1 ORDER BY li.position",
     )
@@ -596,7 +596,7 @@ pub async fn give_loot_to_character(
 
     let mut tx = state.pool.begin().await?;
     let mut position: i32 = sqlx::query_scalar(
-        "SELECT COALESCE(MAX(position), 0) FROM character_entries WHERE character_id = $1",
+        "SELECT CAST(COALESCE(MAX(position), 0) AS INTEGER) FROM character_entries WHERE character_id = $1",
     )
     .bind(payload.character_id)
     .fetch_one(&mut *tx)
@@ -620,11 +620,13 @@ pub async fn give_loot_to_character(
 
     if gold > 0 {
         // O ouro do encontro entra em PO, somado ao que a ficha já tem.
+        // `coins` é TEXT (JSON) no SQLite: o `json_set` faz o papel do
+        // `jsonb_set` e o `json_extract` o do `->>`.
         sqlx::query(
-            "UPDATE characters SET coins = jsonb_set( \
-                 coins, '{gp}', \
-                 to_jsonb(COALESCE((coins->>'gp')::int, 0) + $2)), \
-             updated_at = now() \
+            "UPDATE characters SET coins = json_set( \
+                 coins, '$.gp', \
+                 COALESCE(json_extract(coins, '$.gp'), 0) + $2), \
+             updated_at = CURRENT_TIMESTAMP \
              WHERE id = $1",
         )
         .bind(payload.character_id)
@@ -681,7 +683,7 @@ pub async fn delete_combatant(
         .await?;
     // O turno não pode apontar para quem saiu.
     sqlx::query(
-        "UPDATE combats SET turn_combatant_id = NULL, updated_at = now() \
+        "UPDATE combats SET turn_combatant_id = NULL, updated_at = CURRENT_TIMESTAMP \
          WHERE id = $1 AND turn_combatant_id = $2",
     )
     .bind(current.combat_id)
@@ -714,15 +716,15 @@ struct NewCombatant {
 }
 
 async fn insert_combatant(
-    tx: &mut Transaction<'_, Postgres>,
+    tx: &mut Transaction<'_, Sqlite>,
     combat_id: Uuid,
     position: f64,
     new: &NewCombatant,
 ) -> AppResult<Combatant> {
     let row = sqlx::query_as::<_, Combatant>(
-        "INSERT INTO combatants (combat_id, character_id, monster_id, kind, name, initiative, \
+        "INSERT INTO combatants (id, combat_id, character_id, monster_id, kind, name, initiative, \
              initiative_bonus, hp_current, hp_max, hp_temp, ac, xp, notes, position) \
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING *",
+         VALUES ($15, $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14) RETURNING *",
     )
     .bind(combat_id)
     .bind(new.character_id)
@@ -738,6 +740,7 @@ async fn insert_combatant(
     .bind(new.xp)
     .bind(&new.notes)
     .bind(position)
+    .bind(Uuid::new_v4())
     .fetch_one(&mut **tx)
     .await?;
     Ok(row)
@@ -782,7 +785,7 @@ async fn sync_character(
     hp_temp: i32,
 ) -> AppResult<()> {
     let campaign_id: Option<Uuid> = sqlx::query_scalar(
-        "UPDATE characters SET hp_current = $2, hp_temp = $3, updated_at = now() \
+        "UPDATE characters SET hp_current = $2, hp_temp = $3, updated_at = CURRENT_TIMESTAMP \
          WHERE id = $1 RETURNING campaign_id",
     )
     .bind(character_id)

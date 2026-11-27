@@ -27,34 +27,9 @@ use axum::routing::{get, patch, post};
 use axum::Router;
 use kangen_core::state::AppState;
 
-/// Cria o schema `rpg` e aplica as migrações do vertical, registradas em
-/// `rpg._sqlx_migrations` para não colidir com o histórico do núcleo.
-///
-/// O histórico antigo (tabelas `dnd_*`, `characters`, `monsters`, ...) continua
-/// em `crates/server/migrations`; só migrações *novas* do RPG nascem aqui.
-pub async fn migrate(pool: &sqlx::PgPool) -> anyhow::Result<()> {
-    use sqlx::migrate::Migrator;
-
-    static MIGRATOR: Migrator = sqlx::migrate!("./migrations");
-
-    sqlx::query("CREATE SCHEMA IF NOT EXISTS rpg")
-        .execute(pool)
-        .await?;
-
-    let mut conn = pool.acquire().await?;
-    sqlx::query("SET search_path TO rpg, public")
-        .execute(&mut *conn)
-        .await?;
-    let result = MIGRATOR.run(&mut *conn).await;
-    // Não deixa a preferência pelo schema `rpg` vazar para outras consultas
-    // que reusarem esta conexão do pool.
-    let reset = sqlx::query("SET search_path TO public")
-        .execute(&mut *conn)
-        .await;
-    result?;
-    reset?;
-    Ok(())
-}
+// O RPG não tem mais migração própria: no Postgres ele tinha schema `rpg` e
+// histórico separado; no SQLite as tabelas do vertical nascem do schema
+// consolidado do núcleo (`crates/server/migrations-sqlite/0001_init.sql`).
 
 /// Monta as rotas do perfil `dnd`. Os caminhos são relativos à raiz de
 /// `/api/v1` (o kangen faz o merge antes do guard de token).

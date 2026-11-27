@@ -4,7 +4,7 @@ use axum::Json;
 use kangen_shared::{
     Action, AddEncounterMonster, ChangeEvent, EncounterMonster, Entity, UpdateEncounterMonster,
 };
-use sqlx::Postgres;
+use sqlx::Sqlite;
 use uuid::Uuid;
 
 use kangen_core::error::{AppError, AppResult};
@@ -62,10 +62,10 @@ pub async fn add_encounter_monster(
     let id: Uuid = sqlx::query_scalar(
         "INSERT INTO encounter_monsters (id, task_id, monster_id, quantity, position) \
          VALUES ($1, $2, $3, $4, \
-             (SELECT COALESCE(MAX(position), 0) + 1 FROM encounter_monsters WHERE task_id = $2)) \
+             (SELECT CAST(COALESCE(MAX(position), 0) AS REAL) + 1 FROM encounter_monsters WHERE task_id = $2)) \
          ON CONFLICT (task_id, monster_id) \
          DO UPDATE SET quantity = encounter_monsters.quantity + EXCLUDED.quantity, \
-                       updated_at = now() \
+                       updated_at = CURRENT_TIMESTAMP \
          RETURNING id",
     )
     .bind(Uuid::new_v4())
@@ -86,8 +86,8 @@ pub async fn update_encounter_monster(
     Path(id): Path<Uuid>,
     Json(payload): Json<UpdateEncounterMonster>,
 ) -> AppResult<Json<EncounterMonster>> {
-    let mut qb = sqlx::QueryBuilder::<Postgres>::new(
-        "UPDATE encounter_monsters SET updated_at = now()",
+    let mut qb = sqlx::QueryBuilder::<Sqlite>::new(
+        "UPDATE encounter_monsters SET updated_at = CURRENT_TIMESTAMP",
     );
     if let Some(quantity) = payload.quantity {
         if quantity < 1 {
@@ -151,13 +151,13 @@ async fn refresh_total(state: &AppState, task_id: Uuid, project_id: Uuid) -> App
         "UPDATE tasks SET monster_count = COALESCE( \
              (SELECT SUM(quantity) FROM encounter_monsters WHERE task_id = $1), 0), \
          encounter_summary = COALESCE( \
-             (SELECT string_agg( \
+             (SELECT group_concat( \
                       CASE WHEN em.quantity > 1 THEN em.quantity || 'x ' ELSE '' END || m.name, \
                       ', ' ORDER BY em.position, lower(m.name)) \
               FROM encounter_monsters em \
               JOIN monsters m ON m.id = em.monster_id \
               WHERE em.task_id = $1), ''), \
-         updated_at = now() \
+         updated_at = CURRENT_TIMESTAMP \
          WHERE id = $1",
     )
     .bind(task_id)

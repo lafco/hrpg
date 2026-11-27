@@ -2,7 +2,7 @@ use axum::extract::{Path, State};
 use axum::Json;
 use kangen_shared::{Action, ChangeEvent, DndBackground, DndBackgroundPatch, Entity};
 use serde_json::Value;
-use sqlx::{Postgres, QueryBuilder};
+use sqlx::{Sqlite, QueryBuilder};
 use uuid::Uuid;
 
 use kangen_core::error::{AppError, AppResult};
@@ -71,7 +71,7 @@ pub async fn update_background(
     Path(id): Path<Uuid>,
     Json(patch): Json<DndBackgroundPatch>,
 ) -> AppResult<Json<DndBackground>> {
-    let mut qb = QueryBuilder::<Postgres>::new("UPDATE dnd_backgrounds SET updated_at = now()");
+    let mut qb = QueryBuilder::<Sqlite>::new("UPDATE dnd_backgrounds SET updated_at = CURRENT_TIMESTAMP");
 
     if let Some(notes) = patch.notes {
         qb.push(", notes = ").push_bind(notes);
