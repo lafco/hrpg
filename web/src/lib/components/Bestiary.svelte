@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { store } from '@kangen/core/store.svelte.js';
-  import { rankFuzzy } from '@kangen/core/fuzzy.js';
+  import { store } from '@hrpg/core/store.svelte.js';
+  import { rankFuzzy } from '@hrpg/core/fuzzy.js';
   import {
     ENVIRONMENTS,
     KINDS,
@@ -13,10 +13,10 @@
     kindText,
     monsterName,
     sizeText,
-  } from '@kangen/core/bestiary.js';
-  import type { MonsterSummary } from '@kangen/core/types';
+  } from '@hrpg/core/bestiary.js';
+  import type { MonsterSummary } from '@hrpg/core/types';
   import CombatStrip from './CombatStrip.svelte';
-  import Select from '@kangen/core/components/Select.svelte';
+  import Select from '@hrpg/core/components/Select.svelte';
 
   /**
    * Quantos cards por vez. Montar os 565 de uma vez trava a aba por segundos;

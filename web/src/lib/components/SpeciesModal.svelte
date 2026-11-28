@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { autoGrow } from '@kangen/core/actions';
-  import { ESCAPE, escapeLayer } from '@kangen/core/escape';
-  import { store } from '@kangen/core/store.svelte.js';
-  import { richText } from '@kangen/core/bestiary.js';
+  import { autoGrow } from '@hrpg/core/actions';
+  import { ESCAPE, escapeLayer } from '@hrpg/core/escape';
+  import { store } from '@hrpg/core/store.svelte.js';
+  import { richText } from '@hrpg/core/bestiary.js';
   import {
     creatureTypeText,
     darkvisionLabel,
@@ -13,7 +13,7 @@
     speciesDescription,
     speciesName,
     speciesTraits,
-  } from '@kangen/core/species.js';
+  } from '@hrpg/core/species.js';
 
   const item = $derived(store.speciesInView);
   const nome = $derived(item ? speciesName(item) : '');

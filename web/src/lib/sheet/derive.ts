@@ -18,10 +18,10 @@
 import { backgroundAutofill, classAutofill, speciesAutofill } from './sources';
 import { subclassPending } from './subclass';
 import { hitPoints } from './numbers';
-import { damageText } from '@kangen/core/species';
+import { damageText } from '@hrpg/core/species';
 import { slotTotals, subclassCasting } from './subclass';
-import { classTable } from '@kangen/core/classes';
-import type { DndBackground, DndClass, DndSpecies } from '@kangen/core/types';
+import { classTable } from '@hrpg/core/classes';
+import type { DndBackground, DndClass, DndSpecies } from '@hrpg/core/types';
 import type { HpMode, PendingChoice, SheetDerived } from './types';
 
 /** Entradas da projeção: o que é do jogador e o que vem do catálogo. */

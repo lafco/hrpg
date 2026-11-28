@@ -1,0 +1,176 @@
+<script lang="ts">
+  import { rankFuzzy, type FuzzyOption, type FuzzyRow } from '../fuzzy.js';
+  import FuzzyMenu from './FuzzyMenu.svelte';
+
+  let {
+    options,
+    placeholder = '',
+    emptyText = 'Nada encontrado',
+    createLabel,
+    onSelect,
+    onCreate,
+    keepOpen = false,
+    onRemove,
+  }: {
+    options: FuzzyOption[];
+    placeholder?: string;
+    emptyText?: string;
+    /** Rótulo da ação de criar; sem ela, "criar" não é oferecido. */
+    createLabel?: (query: string) => string;
+    onSelect: (id: string) => void;
+    onCreate?: (title: string) => void;
+    /**
+     * Continua aberto depois de escolher, com o texto selecionado: Enter de
+     * novo repete a mesma escolha e digitar por cima busca outra coisa.
+     */
+    keepOpen?: boolean;
+    /** Shift+Enter no item destacado (ex.: tirar um do encontro). */
+    onRemove?: (id: string) => void;
+  } = $props();
+
+  let inputEl = $state<HTMLInputElement | null>(null);
+
+  /** Máximo de resultados exibidos de uma vez. */
+  const MAX = 50;
+
+  /** Id único para relacionar o input (`aria-controls`) com a lista. */
+  const menuId = $props.id();
+
+  let query = $state('');
+  let open = $state(false);
+  let active = $state(0);
+
+  const matches = $derived(rankFuzzy(query, options, (o) => o.label, MAX));
+
+  /** Oferece "criar" quando o texto não corresponde exatamente a uma opção. */
+  const canCreate = $derived(
+    onCreate !== undefined &&
+      query.trim() !== '' &&
+      !matches.some((m) => m.item.label.toLowerCase() === query.trim().toLowerCase()),
+  );
+
+  /**
+   * Linhas visíveis na lista. Quando o texto ainda não casa exatamente, a ação
+   * de criar vem primeiro (Enter cria um card novo), seguida dos cards
+   * encontrados (seta para baixo para vincular um deles).
+   */
+  type Row = { kind: 'match'; item: FuzzyOption; indices: number[] } | { kind: 'create' };
+
+  const rows = $derived.by<Row[]>(() => {
+    const list: Row[] = matches.map((m) => ({ kind: 'match', item: m.item, indices: m.indices }));
+    if (canCreate) list.unshift({ kind: 'create' });
+    return list;
+  });
+
+  /** As mesmas linhas no formato que o `FuzzyMenu` desenha. */
+  const menuRows = $derived.by<FuzzyRow[]>(() =>
+    rows.map((row) =>
+      row.kind === 'match'
+        ? { key: row.item.id, label: row.item.label, hits: row.indices, meta: row.item.meta }
+        : { key: '__create__', label: '', hits: [], action: createLabel ? createLabel(query.trim()) : `Criar "${query.trim()}"` },
+    ),
+  );
+
+  function choose(index: number) {
+    const row = rows[index];
+    if (!row) return;
+    if (row.kind === 'match') onSelect(row.item.id);
+    else onCreate?.(query.trim());
+    if (keepOpen) {
+      // Fica no mesmo item, com o texto selecionado: Enter repete e digitar
+      // por cima troca a busca, tudo sem tirar a mão do teclado.
+      open = true;
+      inputEl?.focus();
+      inputEl?.select();
+      return;
+    }
+    query = '';
+    open = false;
+  }
+
+  /** Shift+Enter: tira um do item destacado (só quando o pai sabe remover). */
+  function removeActive() {
+    const row = rows[active];
+    if (!row || row.kind !== 'match' || !onRemove) return;
+    onRemove(row.item.id);
+    open = true;
+    inputEl?.focus();
+    inputEl?.select();
+  }
+
+  function onkeydown(event: KeyboardEvent) {
+    if (event.metaKey || event.ctrlKey || event.altKey) return;
+
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      event.stopPropagation();
+      if (!open) {
+        open = true;
+        return;
+      }
+      const size = rows.length;
+      if (size === 0) return;
+      active = (active + (event.key === 'ArrowDown' ? 1 : -1) + size) % size;
+      return;
+    }
+
+    if (event.key === 'Enter') {
+      // Com busca digitada o Enter é da lista, mesmo que algo (o modal, um
+      // refresh) tenha fechado o menu: o modal usa Enter para pular de campo,
+      // e essa briga não pode engolir a escolha do monstro.
+      const ready = rows.length > 0 && (open || query.trim() !== '');
+      if (ready) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (event.shiftKey && onRemove) removeActive();
+        else choose(active);
+      }
+      return;
+    }
+
+    // Escape só fecha a lista (quando aberta); senão deixa o modal tratar.
+    if (event.key === 'Escape' && open) {
+      event.preventDefault();
+      event.stopPropagation();
+      open = false;
+    }
+  }
+</script>
+
+<div class="fuzzy">
+  <input
+    bind:this={inputEl}
+    bind:value={query}
+    {placeholder}
+    role="combobox"
+    aria-expanded={open}
+    aria-controls={menuId}
+    aria-autocomplete="list"
+    autocomplete="off"
+    spellcheck="false"
+    oninput={() => {
+      open = true;
+      active = 0;
+    }}
+    onfocus={() => (open = true)}
+    onblur={() => (open = false)}
+    {onkeydown}
+  />
+
+  <FuzzyMenu
+    anchor={inputEl}
+    {open}
+    rows={menuRows}
+    {active}
+    listId={menuId}
+    {emptyText}
+    onPick={choose}
+    onHover={(index) => (active = index)}
+  />
+</div>
+
+<style>
+  .fuzzy input {
+    width: 100%;
+  }
+</style>

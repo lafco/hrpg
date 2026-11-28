@@ -10,9 +10,9 @@
  * As tabelas são explícitas de propósito: comparar com o rótulo traduzido
  * perderia itens em silêncio quando a tradução mudasse.
  */
-import { ARMOR_TRAINING_OPTIONS, SKILLS, abilityKeyOf } from '@kangen/core/dnd';
-import { fold } from '@kangen/core/fuzzy';
-import type { Ability, ArmorTraining, CoinKey, SkillKey } from '@kangen/core/types';
+import { ARMOR_TRAINING_OPTIONS, SKILLS, abilityKeyOf } from '@hrpg/core/dnd';
+import { fold } from '@hrpg/core/fuzzy';
+import type { Ability, ArmorTraining, CoinKey, SkillKey } from '@hrpg/core/types';
 
 /** Armamento do livro como a ficha escreve em português. */
 const WEAPON_TEXT: Record<string, string> = {

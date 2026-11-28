@@ -135,7 +135,7 @@ async fn main() -> anyhow::Result<()> {
     match &config.static_dir {
         Some(dir) => tracing::info!("servindo SPA de {}", dir.display()),
         None => tracing::warn!(
-            "SPA não encontrada; rode `npm run build` em frontend/ para servi-la pelo servidor"
+            "SPA não encontrada; rode `npm run build` em web/ para servi-la pelo servidor"
         ),
     }
 

@@ -7,9 +7,9 @@ import {
   equipmentSources,
 } from './equipment';
 import { BARBARIAN, SOLDIER, classWith } from './fixtures';
-import { splitEquipmentItem } from '@kangen/core/items';
-import { classText } from '@kangen/core/classes';
-import { backgroundText } from '@kangen/core/backgrounds';
+import { splitEquipmentItem } from '@hrpg/core/items';
+import { classText } from '@hrpg/core/classes';
+import { backgroundText } from '@hrpg/core/backgrounds';
 
 const BARBARIAN_PT = classText(BARBARIAN).starting_equipment;
 const BARBARIAN_EN = BARBARIAN.starting_equipment;

@@ -4,9 +4,9 @@
  * Ficam junto das fontes porque são o mesmo vocabulário: código do livro ou
  * chave da ficha virando a linha que o modal mostra na pendência e no resumo.
  */
-import { abilityShort, skillLabel } from '@kangen/core/classes';
-import { ARMOR_TRAINING_OPTIONS } from '@kangen/core/dnd';
-import type { Ability, ArmorTraining, SkillKey } from '@kangen/core/types';
+import { abilityShort, skillLabel } from '@hrpg/core/classes';
+import { ARMOR_TRAINING_OPTIONS } from '@hrpg/core/dnd';
+import type { Ability, ArmorTraining, SkillKey } from '@hrpg/core/types';
 
 /** "FOR, DES" — texto curto das resistências para a prévia. */
 export function savingThrowsText(abilities: Ability[]): string {

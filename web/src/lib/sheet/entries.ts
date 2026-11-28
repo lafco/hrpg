@@ -17,9 +17,9 @@
  *    não pede mais é apagada apenas se ninguém mexeu nela (nome e texto iguais
  *    aos que o livro manda); editada, fica e é reportada em `stale`.
  */
-import { entriesOf } from '@kangen/core/dnd';
-import { classFeatures, classSubclasses } from '@kangen/core/classes';
-import type { CharacterEntry, DerivedEntryInput, DndClass, DndSpecies } from '@kangen/core/types';
+import { entriesOf } from '@hrpg/core/dnd';
+import { classFeatures, classSubclasses } from '@hrpg/core/classes';
+import type { CharacterEntry, DerivedEntryInput, DndClass, DndSpecies } from '@hrpg/core/types';
 
 /** O que a ficha precisa ter de derivado, na ordem em que aparece. */
 export interface DesiredEntries {

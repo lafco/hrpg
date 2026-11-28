@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { autoGrow } from '@kangen/core/actions';
-  import { ESCAPE, escapeLayer } from '@kangen/core/escape';
-  import { store } from '@kangen/core/store.svelte.js';
+  import { autoGrow } from '@hrpg/core/actions';
+  import { ESCAPE, escapeLayer } from '@hrpg/core/escape';
+  import { store } from '@hrpg/core/store.svelte.js';
   import {
     ABILITIES as ABILITY_LABELS,
     alignmentText,
@@ -19,12 +19,12 @@
     thousands,
     treasureText,
     typeTagsText,
-  } from '@kangen/core/bestiary.js';
-  import { levelShort, schoolText, usageText } from '@kangen/core/spells.js';
-  import { mergeBlocks, pick } from '@kangen/core/content.svelte.js';
-  import FuzzySelect from '@kangen/core/components/FuzzySelect.svelte';
-  import Select from '@kangen/core/components/Select.svelte';
-  import type { MonsterEntry, MonsterSpell } from '@kangen/core/types';
+  } from '@hrpg/core/bestiary.js';
+  import { levelShort, schoolText, usageText } from '@hrpg/core/spells.js';
+  import { mergeBlocks, pick } from '@hrpg/core/content.svelte.js';
+  import FuzzySelect from '@hrpg/core/components/FuzzySelect.svelte';
+  import Select from '@hrpg/core/components/Select.svelte';
+  import type { MonsterEntry, MonsterSpell } from '@hrpg/core/types';
   import CombatStrip from './CombatStrip.svelte';
 
   const monster = $derived(store.monsterInView);

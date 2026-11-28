@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { autoGrow } from '@kangen/core/actions';
-  import { ESCAPE, escapeLayer } from '@kangen/core/escape';
-  import { store } from '@kangen/core/store.svelte.js';
-  import { richText } from '@kangen/core/bestiary.js';
-  import { abilitiesText, backgroundText } from '@kangen/core/backgrounds.js';
-  import { skillLabel } from '@kangen/core/classes.js';
+  import { autoGrow } from '@hrpg/core/actions';
+  import { ESCAPE, escapeLayer } from '@hrpg/core/escape';
+  import { store } from '@hrpg/core/store.svelte.js';
+  import { richText } from '@hrpg/core/bestiary.js';
+  import { abilitiesText, backgroundText } from '@hrpg/core/backgrounds.js';
+  import { skillLabel } from '@hrpg/core/classes.js';
 
   const item = $derived(store.backgroundInView);
 

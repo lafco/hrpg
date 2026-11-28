@@ -16,15 +16,15 @@ import {
   backgroundFeat,
   backgroundName,
   backgroundText,
-} from '@kangen/core/backgrounds';
-import { className, classText, skillLabel } from '@kangen/core/classes';
+} from '@hrpg/core/backgrounds';
+import { className, classText, skillLabel } from '@hrpg/core/classes';
 import {
   damageText,
   skillChoiceText as speciesSkillChoice,
   speciesDefaultSize,
   speciesTraits,
   speedLabel,
-} from '@kangen/core/species';
+} from '@hrpg/core/species';
 import {
   ANY_SKILL,
   armorOf,
@@ -37,7 +37,7 @@ import {
   weaponText,
 } from './codes';
 import { equipmentChoiceOf, equipmentIsChoice, equipmentOptionLetters } from './equipment';
-import type { Ability, ArmorTraining, DndBackground, DndClass, DndSpecies, SkillKey } from '@kangen/core/types';
+import type { Ability, ArmorTraining, DndBackground, DndClass, DndSpecies, SkillKey } from '@hrpg/core/types';
 import type { Autofill, PendingChoice, SheetPatch } from './types';
 
 /** Opções de perícia da classe ("escolha 2 entre ..."). */

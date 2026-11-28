@@ -6,7 +6,7 @@
  * seguir legível. O import de JSON do TypeScript infere o literal, e não o DTO,
  * então a conversão passa por `unknown` de propósito.
  */
-import type { DndBackground, DndClass, DndSpecies } from '@kangen/core/types';
+import type { DndBackground, DndClass, DndSpecies } from '@hrpg/core/types';
 import barbarian from './__fixtures__/barbarian.json';
 import cleric from './__fixtures__/cleric.json';
 import fighter from './__fixtures__/fighter.json';

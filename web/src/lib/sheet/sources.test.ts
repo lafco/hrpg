@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { backgroundAutofill, classAutofill, speciesAutofill } from './sources';
 import { BARBARIAN, DWARF, SOLDIER, WIZARD, classWith } from './fixtures';
-import { backgroundText } from '@kangen/core/backgrounds';
-import { classText } from '@kangen/core/classes';
+import { backgroundText } from '@hrpg/core/backgrounds';
+import { classText } from '@hrpg/core/classes';
 
 describe('classAutofill', () => {
   it('marca o que a classe fixa', () => {

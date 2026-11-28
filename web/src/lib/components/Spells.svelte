@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { store } from '@kangen/core/store.svelte.js';
-  import { rankFuzzy } from '@kangen/core/fuzzy.js';
+  import { store } from '@hrpg/core/store.svelte.js';
+  import { rankFuzzy } from '@hrpg/core/fuzzy.js';
   import {
     SCHOOL_ORDER,
     SPELL_CLASSES,
@@ -12,10 +12,10 @@
     schoolText,
     spellName,
     subclassText,
-  } from '@kangen/core/spells.js';
-  import type { SpellSummary } from '@kangen/core/types';
+  } from '@hrpg/core/spells.js';
+  import type { SpellSummary } from '@hrpg/core/types';
   import CombatStrip from './CombatStrip.svelte';
-  import Select from '@kangen/core/components/Select.svelte';
+  import Select from '@hrpg/core/components/Select.svelte';
 
   /**
    * Quantas magias por vez. As 393 do livro numa página só deixam a aba lenta

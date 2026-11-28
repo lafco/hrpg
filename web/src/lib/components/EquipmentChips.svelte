@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { store } from '@kangen/core/store.svelte.js';
-  import { entriesOf } from '@kangen/core/dnd';
-  import { itemName, rarityLabel } from '@kangen/core/items.js';
-  import ItemChips from '@kangen/core/components/ItemChips.svelte';
+  import { store } from '@hrpg/core/store.svelte.js';
+  import { entriesOf } from '@hrpg/core/dnd';
+  import { itemName, rarityLabel } from '@hrpg/core/items.js';
+  import ItemChips from '@hrpg/core/components/ItemChips.svelte';
 
   /**
    * Equipamento da ficha como chips do catálogo.

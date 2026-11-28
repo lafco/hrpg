@@ -1,28 +1,28 @@
 <script lang="ts">
   import { tick } from 'svelte';
-  import { store } from '@kangen/core/store.svelte.js';
-  import { autofocus, autoGrow, sheetField } from '@kangen/core/actions';
-  import { ESCAPE, escapeLayer } from '@kangen/core/escape';
-  import NumberField from '@kangen/core/components/NumberField.svelte';
-  import FuzzyField from '@kangen/core/components/FuzzyField.svelte';
+  import { store } from '@hrpg/core/store.svelte.js';
+  import { autofocus, autoGrow, sheetField } from '@hrpg/core/actions';
+  import { ESCAPE, escapeLayer } from '@hrpg/core/escape';
+  import NumberField from '@hrpg/core/components/NumberField.svelte';
+  import FuzzyField from '@hrpg/core/components/FuzzyField.svelte';
   import EquipmentChips from './EquipmentChips.svelte';
-  import Icon from '@kangen/core/components/Icon.svelte';
-  import Select from '@kangen/core/components/Select.svelte';
+  import Icon from '@hrpg/core/components/Icon.svelte';
+  import Select from '@hrpg/core/components/Select.svelte';
   import CharacterEntryGroup from './CharacterEntryGroup.svelte';
-  import Portrait from '@kangen/core/components/Portrait.svelte';
-  import ImageCropper from '@kangen/core/components/ImageCropper.svelte';
-  import { fold } from '@kangen/core/fuzzy.js';
-  import { featBaseName, featForName } from '@kangen/core/feats.js';
-  import { findCatalogItem, itemName, splitEquipmentItem } from '@kangen/core/items.js';
+  import Portrait from '@hrpg/core/components/Portrait.svelte';
+  import ImageCropper from '@hrpg/core/components/ImageCropper.svelte';
+  import { fold } from '@hrpg/core/fuzzy.js';
+  import { featBaseName, featForName } from '@hrpg/core/feats.js';
+  import { findCatalogItem, itemName, splitEquipmentItem } from '@hrpg/core/items.js';
   import {
     className,
     classFeatures,
     classSubclasses,
     abilityShort,
     skillLabel,
-  } from '@kangen/core/classes.js';
-  import { backgroundName } from '@kangen/core/backgrounds.js';
-  import { speciesName, speciesTraits } from '@kangen/core/species.js';
+  } from '@hrpg/core/classes.js';
+  import { backgroundName } from '@hrpg/core/backgrounds.js';
+  import { speciesName, speciesTraits } from '@hrpg/core/species.js';
   import {
     backgroundAutofill,
     classAutofill,
@@ -75,7 +75,7 @@
     spellSaveDc,
     spellSlot,
     spellcastingModifier,
-  } from '@kangen/core/dnd';
+  } from '@hrpg/core/dnd';
   import type {
     Ability,
     ArmorTraining,
@@ -92,7 +92,7 @@
     SkillProficiency,
     SpellSlot,
     UpdateCharacter,
-  } from '@kangen/core/types';
+  } from '@hrpg/core/types';
 
   /**
    * `true` = card maximizado na lista da Mesa: ocupa o lugar da grade e o

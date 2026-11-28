@@ -1,14 +1,14 @@
 <script lang="ts">
   import { tick } from 'svelte';
-  import { store } from '@kangen/core/store.svelte.js';
-  import { autoGrow } from '@kangen/core/actions';
+  import { store } from '@hrpg/core/store.svelte.js';
+  import { autoGrow } from '@hrpg/core/actions';
   import CombatStrip from './CombatStrip.svelte';
-  import Icon from '@kangen/core/components/Icon.svelte';
-  import { entriesOf, spellLevelLabel } from '@kangen/core/dnd';
-  import { castingTimeText, levelShort, rangeText, schoolText } from '@kangen/core/spells.js';
-  import { featCategoryLabel, featName } from '@kangen/core/feats.js';
-  import FuzzySelect from '@kangen/core/components/FuzzySelect.svelte';
-  import type { CharacterEntry, EntryKind } from '@kangen/core/types';
+  import Icon from '@hrpg/core/components/Icon.svelte';
+  import { entriesOf, spellLevelLabel } from '@hrpg/core/dnd';
+  import { castingTimeText, levelShort, rangeText, schoolText } from '@hrpg/core/spells.js';
+  import { featCategoryLabel, featName } from '@hrpg/core/feats.js';
+  import FuzzySelect from '@hrpg/core/components/FuzzySelect.svelte';
+  import type { CharacterEntry, EntryKind } from '@hrpg/core/types';
 
   /** Um grupo de blocos repetíveis: título, lista e composer de novo item. */
   let {

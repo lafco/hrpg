@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { store } from '@kangen/core/store.svelte.js';
-  import { rankFuzzy } from '@kangen/core/fuzzy.js';
-  import { autofocus } from '@kangen/core/actions';
-  import type { JournalEntry } from '@kangen/core/types';
+  import { store } from '@hrpg/core/store.svelte.js';
+  import { rankFuzzy } from '@hrpg/core/fuzzy.js';
+  import { autofocus } from '@hrpg/core/actions';
+  import type { JournalEntry } from '@hrpg/core/types';
 
   let {
     session,

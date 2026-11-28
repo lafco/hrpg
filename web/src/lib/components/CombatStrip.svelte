@@ -12,8 +12,8 @@
     damageTypeColor,
     damageTypeText,
     resolveDamage,
-  } from '@kangen/core/combat.js';
-  import type { CombatStat } from '@kangen/core/types';
+  } from '@hrpg/core/combat.js';
+  import type { CombatStat } from '@hrpg/core/types';
 
   let {
     stats,

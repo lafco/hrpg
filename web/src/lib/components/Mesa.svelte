@@ -1,23 +1,23 @@
 <script lang="ts">
   import { tick } from 'svelte';
-  import { store } from '@kangen/core/store.svelte.js';
-  import { autofocus, composerKeys } from '@kangen/core/actions';
-  import Icon from '@kangen/core/components/Icon.svelte';
-  import Select from '@kangen/core/components/Select.svelte';
+  import { store } from '@hrpg/core/store.svelte.js';
+  import { autofocus, composerKeys } from '@hrpg/core/actions';
+  import Icon from '@hrpg/core/components/Icon.svelte';
+  import Select from '@hrpg/core/components/Select.svelte';
   import CharacterModal from './CharacterModal.svelte';
   import NpcSheet from './NpcSheet.svelte';
   import CharacterContextMenu from './CharacterContextMenu.svelte';
   import SessionBlock from './SessionBlock.svelte';
   import Bestiary from './Bestiary.svelte';
-  import Portrait from '@kangen/core/components/Portrait.svelte';
+  import Portrait from '@hrpg/core/components/Portrait.svelte';
   import Spells from './Spells.svelte';
   import Items from './Items.svelte';
-  import TaskCard from '@kangen/core/components/TaskCard.svelte';
-  import { fold, fuzzyScore, rankFuzzy } from '@kangen/core/fuzzy';
-  import { armorClass, classLabel, initiative, passivePerception, signed } from '@kangen/core/dnd';
-  import { NPC_ATTITUDES, NPC_STATUSES } from '@kangen/core/npc.js';
-  import { MESA_TAB_GROUPS } from '@kangen/core/mesa.js';
-  import type { Character, MesaView } from '@kangen/core/types';
+  import TaskCard from '@hrpg/core/components/TaskCard.svelte';
+  import { fold, fuzzyScore, rankFuzzy } from '@hrpg/core/fuzzy';
+  import { armorClass, classLabel, initiative, passivePerception, signed } from '@hrpg/core/dnd';
+  import { NPC_ATTITUDES, NPC_STATUSES } from '@hrpg/core/npc.js';
+  import { MESA_TAB_GROUPS } from '@hrpg/core/mesa.js';
+  import type { Character, MesaView } from '@hrpg/core/types';
 
   /** Texto do campo de busca de cada aba (Magias, Itens e Bestiário têm o próprio). */
   const SEARCH_PLACEHOLDER: Record<MesaView, string> = {

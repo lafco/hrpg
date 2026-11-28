@@ -20,7 +20,7 @@
  * O snapshot vai junto da ficha (`characters.autofill.applied`), então o
  * reconcile é idempotente entre aberturas e entre aparelhos.
  */
-import type { Ability, ArmorTraining, SkillKey, SkillProficiency, SpellSlot } from '@kangen/core/types';
+import type { Ability, ArmorTraining, SkillKey, SkillProficiency, SpellSlot } from '@hrpg/core/types';
 import type { AppliedSnapshot, SheetDerived } from './types';
 
 /** Campos da ficha que a projeção controla. O resto é sempre do jogador. */

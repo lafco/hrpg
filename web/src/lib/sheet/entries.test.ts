@@ -9,8 +9,8 @@ import {
   subclassFeatureKey,
 } from './entries';
 import { BARBARIAN, CLERIC, DWARF, FIGHTER, WIZARD } from './fixtures';
-import type { DndClass } from '@kangen/core/types';
-import type { CharacterEntry, DerivedEntryInput } from '@kangen/core/types';
+import type { DndClass } from '@hrpg/core/types';
+import type { CharacterEntry, DerivedEntryInput } from '@hrpg/core/types';
 
 /** Linha da ficha como o servidor devolve. */
 function entry(patch: Partial<CharacterEntry>): CharacterEntry {

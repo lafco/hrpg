@@ -8,9 +8,14 @@ nenhuma dependência do kangen (nem por path, nem por submodule).
 ## Rodar
 
 ```sh
-cargo build --release
+cargo build --release                     # só a API
+cargo build --release --features embed    # API + SPA no mesmo arquivo (17 MB)
 ./target/release/hrpg-server
 ```
+
+Com a feature `embed` o binário não precisa de nada ao lado: `npm run build` em
+`web/` precisa ter rodado antes, porque o `dist` entra no executável. Sem ela, o
+servidor procura a SPA em `web/dist` (ou em `STATIC_DIR`).
 
 O primeiro run cria o banco em `~/.local/share/hrpg/hrpg.db`, aplica as
 migrações, carrega o catálogo embutido (12 classes, 10 espécies, 16
@@ -35,28 +40,40 @@ projetos internos (`Notas`, `Mesa`) e a campanha inicial, e abre o navegador.
 | `crates/core/` | infraestrutura: config, estado, erros, helpers de banco, eventos do WebSocket |
 | `crates/shared/` | tipos de domínio compartilhados entre API e servidor |
 | `server/` | binário: boot, migrações, seed do catálogo, rotas de campanha/notas/canvas, auth, ws |
-| `web/` | `@hrpg/web`: telas do RPG e a ficha (Svelte) |
+| `web/` | SPA (Vite + Svelte 5): Mesa, fichas, encontros, notas e canvas |
+| `scripts/ui-check.sh` | dirige a SPA no Chrome headless e fotografa cada tela |
 | `tools/` | `rpg-flow.py`: exercita a API de ponta a ponta (82 passos) |
 | `scripts/smoke.sh` | sobe um banco temporário e roda o `rpg-flow.py` |
 
 ## Estado da separação
 
-Feito: banco, migrações, seed, boot, rotas e testes próprios; o app sobe sozinho
-e passa os 82 passos do fluxo do RPG sem tocar no kangen.
+Feito:
+
+- **Banco e servidor próprios** — migrações, seed do catálogo, boot, auth, ws e
+  as rotas de campanha/notas/canvas.
+- **SPA própria** — `web/` é uma app Vite: sidebar com `Notas · Mesa · Canvas ·
+  campanhas`, sem Agenda, sem Plantas, sem seletor de perfil e sem o modo `hrpg`
+  do kangen. As telas herdadas (Board, TaskCard, TaskModal, Journal, Canvas) e
+  as de RPG (Mesa, fichas, bestiário, combate) convivem aqui.
+- **Testes** — 82 passos de API (`scripts/smoke.sh`) e 26 passos de interface
+  no navegador (`scripts/ui-check.sh`), ambos contra banco descartável.
 
 Falta:
 
-1. **SPA própria** — o `web/` hoje é a biblioteca de telas; falta o app Svelte
-   (vite) que monta Mesa, Notas, Canvas e fichas sem Agenda, Plantas e perfil.
-2. **Vocabulário** — o schema ainda usa nomes herdados: campanha é `projects`,
+1. **Vocabulário** — o schema ainda usa nomes herdados: campanha é `projects`,
    NPC é `tasks`, sessão/nota é `journal_entries`. As tabelas têm de virar
-   `campaigns`, `npcs`, `sessions`, `notes` — com migração dos dados.
-3. **Distribuição** — workflow de release próprio (Linux/macOS/Windows),
+   `campaigns`, `npcs`, `sessions`, `notes` — com migração dos dados. Sobrou
+   também código inerte dessa herança (campos `profile`, `plant_id`,
+   `showPlantas`, `view`/calendário) que só some nessa etapa.
+2. **Distribuição** — workflow de release próprio (Linux/macOS/Windows),
    `/baixar` e documentação para quem chega de fora.
 
 ## Testes
 
 ```sh
-cargo test                 # unidade
-bash scripts/smoke.sh      # ponta a ponta (banco temporário)
+cargo test                        # unidade (Rust)
+cd web && npm test                # unidade (ficha, catálogos)
+bash scripts/smoke.sh             # API de ponta a ponta (banco temporário)
+bash scripts/ui-check.sh          # SPA no Chrome headless (26 passos)
+cd web && npm run check           # svelte-check + tsc
 ```

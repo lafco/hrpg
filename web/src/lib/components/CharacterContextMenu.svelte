@@ -1,7 +1,7 @@
 <script lang="ts">
-  import { store } from '@kangen/core/store.svelte.js';
-  import Icon from '@kangen/core/components/Icon.svelte';
-  import type { Character } from '@kangen/core/types';
+  import { store } from '@hrpg/core/store.svelte.js';
+  import Icon from '@hrpg/core/components/Icon.svelte';
+  import type { Character } from '@hrpg/core/types';
 
   let {
     character,

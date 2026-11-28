@@ -6,7 +6,7 @@
  * quando aplicar (só em campo zerado, nunca sobre o que o jogador rolou) é de
  * quem chama, não daqui.
  */
-import type { DndClass } from '@kangen/core/types';
+import type { DndClass } from '@hrpg/core/types';
 
 /** Dado de vida da classe; `d8` quando o catálogo não traz nada. */
 function hitDie(cls: DndClass): number {

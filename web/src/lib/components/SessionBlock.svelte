@@ -1,12 +1,12 @@
 <script lang="ts">
-  import { store } from '@kangen/core/store.svelte.js';
-  import Icon from '@kangen/core/components/Icon.svelte';
-  import DateField from '@kangen/core/components/DateField.svelte';
+  import { store } from '@hrpg/core/store.svelte.js';
+  import Icon from '@hrpg/core/components/Icon.svelte';
+  import DateField from '@hrpg/core/components/DateField.svelte';
   import SessionPicker from './SessionPicker.svelte';
-  import NoteEditor from '@kangen/core/components/NoteEditor.svelte';
-  import { noteToken, type NoteTargetKind } from '@kangen/core/noteTokens';
-  import type { NoteEditorHandle } from '@kangen/core/noteEditor';
-  import type { JournalEntry, Task } from '@kangen/core/types';
+  import NoteEditor from '@hrpg/core/components/NoteEditor.svelte';
+  import { noteToken, type NoteTargetKind } from '@hrpg/core/noteTokens';
+  import type { NoteEditorHandle } from '@hrpg/core/noteEditor';
+  import type { JournalEntry, Task } from '@hrpg/core/types';
 
   let { session }: { session: JournalEntry } = $props();
 

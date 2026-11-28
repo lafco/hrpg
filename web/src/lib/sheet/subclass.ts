@@ -18,7 +18,7 @@
  */
 import { abilityOf } from './codes';
 import type { Resource } from './resources';
-import type { DerivedEntryInput, DndClass, DndSubclass, DndTableGroup } from '@kangen/core/types';
+import type { DerivedEntryInput, DndClass, DndSubclass, DndTableGroup } from '@hrpg/core/types';
 import type { PendingChoice } from './types';
 
 /** Escolha de variante de magias concedidas, por subclasse (`choices.subclassSpells`). */

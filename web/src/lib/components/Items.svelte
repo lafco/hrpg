@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { store } from '@kangen/core/store.svelte.js';
-  import { rankFuzzy } from '@kangen/core/fuzzy.js';
-  import { ITEM_RARITIES, itemName, rarityLabel, typeLabel } from '@kangen/core/items.js';
-  import type { ItemKind } from '@kangen/core/types';
+  import { store } from '@hrpg/core/store.svelte.js';
+  import { rankFuzzy } from '@hrpg/core/fuzzy.js';
+  import { ITEM_RARITIES, itemName, rarityLabel, typeLabel } from '@hrpg/core/items.js';
+  import type { ItemKind } from '@hrpg/core/types';
   import ItemCard from './ItemCard.svelte';
-  import Select from '@kangen/core/components/Select.svelte';
+  import Select from '@hrpg/core/components/Select.svelte';
 
   /**
    * Quantos itens por vez. As 682 fichas numa página só deixam a aba lenta

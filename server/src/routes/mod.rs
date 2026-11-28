@@ -9,8 +9,10 @@ mod sections;
 mod tasks;
 mod uploads;
 
-use axum::http::header;
-use axum::http::StatusCode;
+// Só o modo sem `embed` serve os arquivos do disco.
+#[cfg(not(feature = "embed"))]
+use axum::http::{header, StatusCode};
+#[cfg(not(feature = "embed"))]
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, patch};
 use axum::Router;
@@ -165,7 +167,7 @@ pub fn router(state: AppState) -> Router {
         // SPA já os referencia direto por `<img src>`.
         .nest_service("/media", ServeDir::new(state.config.media_dir.clone()));
 
-    // SPA: serve os assets de `frontend/dist/assets` e cai para `index.html`
+    // SPA: serve os assets de `web/dist/assets` e cai para `index.html`
     // (status 200) em qualquer rota do cliente.
     // Com a SPA embutida (feature `embed`) os arquivos vêm do binário e o
     // `STATIC_DIR` não é consultado.
@@ -222,7 +224,7 @@ async fn api_not_found() -> AppError {
 async fn static_disabled() -> impl IntoResponse {
     (
         StatusCode::NOT_FOUND,
-        "SPA não compilada. Rode `npm run build` em frontend/ (ou defina STATIC_DIR).",
+        "SPA não compilada. Rode `npm run build` em web/ (ou defina STATIC_DIR).",
     )
 }
 

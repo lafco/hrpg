@@ -165,13 +165,13 @@ fn resolve_static_dir() -> anyhow::Result<Option<PathBuf>> {
 
     let candidate = match &explicit {
         Some(dir) => PathBuf::from(dir),
-        None => PathBuf::from("frontend/dist"),
+        None => PathBuf::from("web/dist"),
     };
 
     if !candidate.join("index.html").exists() {
         if explicit.is_some() {
             return Err(anyhow!(
-                "STATIC_DIR aponta para {} mas não há index.html ali; rode `npm run build` no frontend",
+                "STATIC_DIR aponta para {} mas não há index.html ali; rode `npm run build` em web/",
                 candidate.display()
             ));
         }

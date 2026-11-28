@@ -20,8 +20,8 @@
  * (`deriveSheet.table`), mas não vira recurso: adivinhar que "Cantrips 3" é
  * gastável seria pior do que não oferecer.
  */
-import { classTable } from '@kangen/core/classes';
-import type { DndClass } from '@kangen/core/types';
+import { classTable } from '@hrpg/core/classes';
+import type { DndClass } from '@hrpg/core/types';
 
 /** Como o valor da coluna se comporta na mesa. */
 export type ResourceKind = 'uses' | 'die' | 'bonus';

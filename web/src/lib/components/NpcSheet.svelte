@@ -1,18 +1,18 @@
 <script lang="ts">
-  import { store } from '@kangen/core/store.svelte.js';
-  import { autoGrow } from '@kangen/core/actions';
-  import { ESCAPE, escapeLayer } from '@kangen/core/escape';
-  import Icon from '@kangen/core/components/Icon.svelte';
-  import Select from '@kangen/core/components/Select.svelte';
-  import FuzzySelect from '@kangen/core/components/FuzzySelect.svelte';
-  import { crText, hpShort } from '@kangen/core/bestiary.js';
-  import Portrait from '@kangen/core/components/Portrait.svelte';
-  import ImageCropper from '@kangen/core/components/ImageCropper.svelte';
-  import type { NpcSheet, UpdateNpcSheet } from '@kangen/core/types';
-  import { NPC_ATTITUDES, NPC_STATUSES } from '@kangen/core/npc.js';
-  import { speciesSize, speedLabel } from '@kangen/core/species.js';
-  import { levelShort, schoolText, usageText } from '@kangen/core/spells.js';
-  import { pick } from '@kangen/core/content.svelte.js';
+  import { store } from '@hrpg/core/store.svelte.js';
+  import { autoGrow } from '@hrpg/core/actions';
+  import { ESCAPE, escapeLayer } from '@hrpg/core/escape';
+  import Icon from '@hrpg/core/components/Icon.svelte';
+  import Select from '@hrpg/core/components/Select.svelte';
+  import FuzzySelect from '@hrpg/core/components/FuzzySelect.svelte';
+  import { crText, hpShort } from '@hrpg/core/bestiary.js';
+  import Portrait from '@hrpg/core/components/Portrait.svelte';
+  import ImageCropper from '@hrpg/core/components/ImageCropper.svelte';
+  import type { NpcSheet, UpdateNpcSheet } from '@hrpg/core/types';
+  import { NPC_ATTITUDES, NPC_STATUSES } from '@hrpg/core/npc.js';
+  import { speciesSize, speedLabel } from '@hrpg/core/species.js';
+  import { levelShort, schoolText, usageText } from '@hrpg/core/spells.js';
+  import { pick } from '@hrpg/core/content.svelte.js';
 
   /** Rótulos das atitudes: é o que o mestre lê no card. */
   const ATTITUDES = NPC_ATTITUDES;

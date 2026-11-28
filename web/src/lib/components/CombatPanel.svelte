@@ -1,12 +1,12 @@
 <script lang="ts">
-  import { store } from '@kangen/core/store.svelte.js';
+  import { store } from '@hrpg/core/store.svelte.js';
   import CombatStrip from './CombatStrip.svelte';
-  import Icon from '@kangen/core/components/Icon.svelte';
-  import Select from '@kangen/core/components/Select.svelte';
-  import FuzzySelect from '@kangen/core/components/FuzzySelect.svelte';
-  import { CONDITIONS, conditionColor, conditionLabel, isSummon, summonStats } from '@kangen/core/dnd';
-  import { monsterName } from '@kangen/core/bestiary.js';
-  import type { Combatant } from '@kangen/core/types';
+  import Icon from '@hrpg/core/components/Icon.svelte';
+  import Select from '@hrpg/core/components/Select.svelte';
+  import FuzzySelect from '@hrpg/core/components/FuzzySelect.svelte';
+  import { CONDITIONS, conditionColor, conditionLabel, isSummon, summonStats } from '@hrpg/core/dnd';
+  import { monsterName } from '@hrpg/core/bestiary.js';
+  import type { Combatant } from '@hrpg/core/types';
 
   /**
    * Painel do combate: a lista de iniciativa com PV, o turno e a rodada.

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { store } from '@kangen/core/store.svelte.js';
+  import { store } from '@hrpg/core/store.svelte.js';
   import {
     attunementShort,
     detailText,
@@ -9,8 +9,8 @@
     rarityLabel,
     statsLine,
     typeLabel,
-  } from '@kangen/core/items.js';
-  import type { DndItemSummary } from '@kangen/core/types';
+  } from '@hrpg/core/items.js';
+  import type { DndItemSummary } from '@hrpg/core/types';
 
   let { item }: { item: DndItemSummary } = $props();
 

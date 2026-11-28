@@ -1,10 +1,10 @@
 <script lang="ts">
   import { tick } from 'svelte';
-  import { autoGrow } from '@kangen/core/actions';
-  import { ESCAPE, escapeLayer } from '@kangen/core/escape';
-  import { store } from '@kangen/core/store.svelte.js';
-  import { richText } from '@kangen/core/bestiary.js';
-  import { fold } from '@kangen/core/fuzzy.js';
+  import { autoGrow } from '@hrpg/core/actions';
+  import { ESCAPE, escapeLayer } from '@hrpg/core/escape';
+  import { store } from '@hrpg/core/store.svelte.js';
+  import { richText } from '@hrpg/core/bestiary.js';
+  import { fold } from '@hrpg/core/fuzzy.js';
   import {
     abilitiesText,
     armorText,
@@ -19,8 +19,8 @@
     skillsText,
     spellcastingText,
     subclassText,
-  } from '@kangen/core/classes.js';
-  import type { DndFeature } from '@kangen/core/types';
+  } from '@hrpg/core/classes.js';
+  import type { DndFeature } from '@hrpg/core/types';
 
   const cls = $derived(store.classInView);
 

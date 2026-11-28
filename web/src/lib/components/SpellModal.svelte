@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { autoGrow } from '@kangen/core/actions';
-  import { ESCAPE, escapeLayer } from '@kangen/core/escape';
-  import { store } from '@kangen/core/store.svelte.js';
-  import { richText } from '@kangen/core/bestiary.js';
+  import { autoGrow } from '@hrpg/core/actions';
+  import { ESCAPE, escapeLayer } from '@hrpg/core/escape';
+  import { store } from '@hrpg/core/store.svelte.js';
+  import { richText } from '@hrpg/core/bestiary.js';
   import {
     castingTimeText,
     castingTimeTrigger,
@@ -14,8 +14,8 @@
     schoolText,
     spellName,
     subclassesText,
-  } from '@kangen/core/spells.js';
-  import { pick } from '@kangen/core/content.svelte.js';
+  } from '@hrpg/core/spells.js';
+  import { pick } from '@hrpg/core/content.svelte.js';
   import CombatStrip from './CombatStrip.svelte';
 
   const spell = $derived(store.spellInView);

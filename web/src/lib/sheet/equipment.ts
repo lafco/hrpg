@@ -9,11 +9,11 @@
  * Nada mais é escrito por cima do campo de equipamento: ele é prosa do jogador
  * desde que a ficha passou a derivar equipamento de verdade.
  */
-import { equipmentLines } from '@kangen/core/dnd';
-import { splitEquipmentItem } from '@kangen/core/items';
-import { pick } from '@kangen/core/content.svelte.js';
+import { equipmentLines } from '@hrpg/core/dnd';
+import { splitEquipmentItem } from '@hrpg/core/items';
+import { pick } from '@hrpg/core/content.svelte.js';
 import { coinOf } from './codes';
-import type { CoinKey, DerivedEntryInput, DndBackground, DndClass } from '@kangen/core/types';
+import type { CoinKey, DerivedEntryInput, DndBackground, DndClass } from '@hrpg/core/types';
 import type { EquipmentChoice, EquipmentOption } from './types';
 
 /** O trecho do livro é uma escolha? */

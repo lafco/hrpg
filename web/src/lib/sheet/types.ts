@@ -16,7 +16,7 @@ import type {
   CoinKey,
   DndSpeciesTrait,
   SkillKey,
-} from '@kangen/core/types';
+} from '@hrpg/core/types';
 
 /** Campos da ficha que o catálogo consegue preencher. */
 export interface SheetPatch {

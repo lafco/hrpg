@@ -10,7 +10,7 @@ use axum::response::{IntoResponse, Response};
 use rust_embed::RustEmbed;
 
 #[derive(RustEmbed)]
-#[folder = "../../web/dist"]
+#[folder = "../web/dist"]
 struct Assets;
 
 /// Caminho de URL -> arquivo embutido.
