@@ -8,7 +8,7 @@
   import Select from './Select.svelte';
   import { crText, hpShort } from '../bestiary.js';
   import { itemName, rarityLabel } from '../items.js';
-  import type { Task } from '../types.js';
+  import type { Card } from '../types.js';
 
   /** Foca o título ao abrir; no mobile passa `false` para o teclado não subir
       sozinho ao tocar num card. */
@@ -51,15 +51,15 @@
   /** Cards de cultivo têm dia, planta e repetição fixos (definidos no template). */
   const isCultivo = $derived(task?.plant_origin === 'cultivo');
   const sections = $derived(
-    task ? store.sectionsOf(task.project_id) : [],
+    task ? store.sectionsOf(task.campaign_id) : [],
   );
   /** Só mostra o seletor de planta em cards do projeto Plantas. */
   const isPlantasTask = false;
   const checklist = $derived(task ? store.checklistOfTask(task.id) : []);
-  const categories = $derived(task ? store.categoriesForProject(task.project_id) : []);
+  const categories = $derived(task ? store.categoriesForProject(task.campaign_id) : []);
   const children = $derived(task ? store.childrenOfTask(task.id) : []);
   const parentTask = $derived(
-    task && task.parent_id ? (store.tasks.find((t) => t.id === task.parent_id) ?? null) : null,
+    task && task.parent_id ? (store.cards.find((t) => t.id === task.parent_id) ?? null) : null,
   );
   const sectionBlocked = $derived(task !== null && store.completionBlockedId === task.id);
   /** Encontro: modal com poucos campos (título, monstros, loot e notas). */
@@ -77,7 +77,7 @@
   );
   /** Seção do card aberto: separa um local ("NPCs aqui") de uma facção. */
   const cardSectionName = $derived(
-    task ? (store.sectionsOf(task.project_id).find((s) => s.id === task.section_id)?.name ?? '') : '',
+    task ? (store.sectionsOf(task.campaign_id).find((s) => s.id === task.section_id)?.name ?? '') : '',
   );
   const linkedTitle = $derived(
     cardSectionName.toLowerCase().startsWith('misc') ? 'Quem responde a esta facção' : 'NPCs aqui',
@@ -90,7 +90,7 @@
   /** Cards abertos que podem virar filhos: raízes, exceto o próprio card. */
   const linkableTasks = $derived(
     task
-      ? store.tasks.filter((t) => t.id !== task.id && t.parent_id === null && !t.completed)
+      ? store.cards.filter((t) => t.id !== task.id && t.parent_id === null && !t.completed)
       : [],
   );
 
@@ -98,8 +98,8 @@
   const childOptions = $derived(linkableTasks.map((t) => ({ id: t.id, label: t.title })));
 
   /** Nome da campanha (projeto) de um card; vazio se o projeto sumiu. */
-  function campaignNameOf(card: Task): string {
-    return store.projects.find((project) => project.id === card.project_id)?.name ?? '';
+  function campaignNameOf(card: Card): string {
+    return store.campaigns.find((project) => project.id === card.campaign_id)?.name ?? '';
   }
 
   /**
@@ -263,7 +263,7 @@
         sectionId !== task.section_id ||
         plantId !== task.plant_id ||
         placeId !== task.place_id ||
-        campaignId !== task.campaign_id ||
+        campaignId !== task.campaign_tag_id ||
         completed !== task.completed ||
         (recurrenceFreq === '' ? null : recurrenceFreq) !== task.recurrence_freq ||
         recurrenceInterval !== task.recurrence_interval),
@@ -297,7 +297,7 @@
     sectionId = current.section_id;
     plantId = current.plant_id;
     placeId = current.place_id;
-    campaignId = current.campaign_id;
+    campaignId = current.campaign_tag_id;
     // O filtro é só da sessão do modal: sempre abre em "Todas as campanhas".
     placeFilterId = null;
     completed = current.completed;
@@ -317,7 +317,7 @@
       plant_id: plantId,
       ...(encounter ? { place_id: placeId } : {}),
       // A campanha do encontro é etiqueta: não move o card de acervo.
-      ...(encounter ? { campaign_id: campaignId } : {}),
+      ...(encounter ? { campaign_tag_id: campaignId } : {}),
       completed,
       recurrence_freq: recurrenceFreq === '' ? null : recurrenceFreq,
       recurrence_interval: recurrenceInterval,

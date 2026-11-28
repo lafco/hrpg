@@ -12,24 +12,24 @@ use hrpg_core::state::AppState;
 
 /// Colunas do item de loot, já com o nome do item do catálogo (em português
 /// quando a tradução existe).
-const COLUMNS: &str = "li.id, li.task_id, li.item_id, li.quantity, li.position, \
+const COLUMNS: &str = "li.id, li.card_id, li.item_id, li.quantity, li.position, \
      COALESCE(NULLIF(json_extract(i.translation, '$.name'), ''), i.name) AS name, \
      li.created_at, li.updated_at";
 
 /// Lista o loot do encontro, na ordem em que foi montado.
 pub async fn list_loot_items(
     State(state): State<AppState>,
-    Path(task_id): Path<Uuid>,
+    Path(card_id): Path<Uuid>,
 ) -> AppResult<Json<Vec<LootItem>>> {
-    hrpg_core::project_of_task(&state.pool, task_id).await?;
+    hrpg_core::project_of_task(&state.pool, card_id).await?;
 
     let query = format!(
         "SELECT {COLUMNS} FROM loot_items li \
          JOIN dnd_items i ON i.id = li.item_id \
-         WHERE li.task_id = $1 ORDER BY li.position, lower(i.name)"
+         WHERE li.card_id = $1 ORDER BY li.position, lower(i.name)"
     );
     let rows = sqlx::query_as::<_, LootItem>(&query)
-        .bind(task_id)
+        .bind(card_id)
         .fetch_all(&state.pool)
         .await?;
 
@@ -42,10 +42,10 @@ pub async fn list_loot_items(
 /// uma poção" sem criar linha nova).
 pub async fn add_loot_item(
     State(state): State<AppState>,
-    Path(task_id): Path<Uuid>,
+    Path(card_id): Path<Uuid>,
     Json(payload): Json<AddLootItem>,
 ) -> AppResult<(StatusCode, Json<LootItem>)> {
-    let project_id = hrpg_core::project_of_task(&state.pool, task_id).await?;
+    let campaign_id = hrpg_core::project_of_task(&state.pool, card_id).await?;
 
     let quantity = payload.quantity.unwrap_or(1);
     if quantity < 1 {
@@ -66,23 +66,23 @@ pub async fn add_loot_item(
     }
 
     let id: Uuid = sqlx::query_scalar(
-        "INSERT INTO loot_items (id, task_id, item_id, quantity, position) \
+        "INSERT INTO loot_items (id, card_id, item_id, quantity, position) \
          VALUES ($1, $2, $3, $4, \
-             (SELECT CAST(COALESCE(MAX(position), 0) AS REAL) + 1 FROM loot_items WHERE task_id = $2)) \
-         ON CONFLICT (task_id, item_id) \
+             (SELECT CAST(COALESCE(MAX(position), 0) AS REAL) + 1 FROM loot_items WHERE card_id = $2)) \
+         ON CONFLICT (card_id, item_id) \
          DO UPDATE SET quantity = loot_items.quantity + EXCLUDED.quantity, \
                        updated_at = CURRENT_TIMESTAMP \
          RETURNING id",
     )
     .bind(Uuid::new_v4())
-    .bind(task_id)
+    .bind(card_id)
     .bind(payload.item_id)
     .bind(quantity)
     .fetch_one(&state.pool)
     .await?;
 
     let row = fetch_row(&state, id).await?;
-    refresh_total(&state, task_id, project_id).await?;
+    refresh_total(&state, card_id, campaign_id).await?;
     Ok((StatusCode::CREATED, Json(row)))
 }
 
@@ -104,17 +104,17 @@ pub async fn update_loot_item(
     if let Some(position) = payload.position {
         qb.push(", position = ").push_bind(position);
     }
-    qb.push(" WHERE id = ").push_bind(id).push(" RETURNING task_id");
+    qb.push(" WHERE id = ").push_bind(id).push(" RETURNING card_id");
 
-    let task_id: Uuid = qb
+    let card_id: Uuid = qb
         .build_query_scalar::<Uuid>()
         .fetch_optional(&state.pool)
         .await?
         .ok_or(AppError::NotFound)?;
 
-    let project_id = hrpg_core::project_of_task(&state.pool, task_id).await?;
+    let campaign_id = hrpg_core::project_of_task(&state.pool, card_id).await?;
     let row = fetch_row(&state, id).await?;
-    refresh_total(&state, task_id, project_id).await?;
+    refresh_total(&state, card_id, campaign_id).await?;
     Ok(Json(row))
 }
 
@@ -123,15 +123,15 @@ pub async fn delete_loot_item(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
 ) -> AppResult<StatusCode> {
-    let task_id: Option<Uuid> =
-        sqlx::query_scalar("DELETE FROM loot_items WHERE id = $1 RETURNING task_id")
+    let card_id: Option<Uuid> =
+        sqlx::query_scalar("DELETE FROM loot_items WHERE id = $1 RETURNING card_id")
             .bind(id)
             .fetch_optional(&state.pool)
             .await?;
-    let task_id = task_id.ok_or(AppError::NotFound)?;
+    let card_id = card_id.ok_or(AppError::NotFound)?;
 
-    let project_id = hrpg_core::project_of_task(&state.pool, task_id).await?;
-    refresh_total(&state, task_id, project_id).await?;
+    let campaign_id = hrpg_core::project_of_task(&state.pool, card_id).await?;
+    refresh_total(&state, card_id, campaign_id).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -149,22 +149,22 @@ async fn fetch_row(state: &AppState, id: Uuid) -> AppResult<LootItem> {
 }
 
 /// Recalcula o total cacheado no card do encontro e avisa os clientes.
-async fn refresh_total(state: &AppState, task_id: Uuid, project_id: Uuid) -> AppResult<()> {
+async fn refresh_total(state: &AppState, card_id: Uuid, campaign_id: Uuid) -> AppResult<()> {
     sqlx::query(
-        "UPDATE tasks SET loot_count = COALESCE( \
-             (SELECT SUM(quantity) FROM loot_items WHERE task_id = $1), 0), \
+        "UPDATE cards SET loot_count = COALESCE( \
+             (SELECT SUM(quantity) FROM loot_items WHERE card_id = $1), 0), \
          updated_at = CURRENT_TIMESTAMP \
          WHERE id = $1",
     )
-    .bind(task_id)
+    .bind(card_id)
     .execute(&state.pool)
     .await?;
 
     state.publish(ChangeEvent::new(
-        Entity::Task,
+        Entity::Card,
         Action::Updated,
-        Some(project_id),
-        task_id,
+        Some(campaign_id),
+        card_id,
     ));
     Ok(())
 }

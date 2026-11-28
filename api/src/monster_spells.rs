@@ -42,7 +42,7 @@ pub async fn add_monster_spell(
     Path(monster_id): Path<Uuid>,
     Json(payload): Json<AddMonsterSpell>,
 ) -> AppResult<(StatusCode, Json<MonsterSpell>)> {
-    let project_id = monster_project(&state, monster_id).await?;
+    let campaign_tag_id = monster_project(&state, monster_id).await?;
 
     if let Some(slots) = payload.slots {
         if slots < 0 {
@@ -79,7 +79,7 @@ pub async fn add_monster_spell(
     state.publish(ChangeEvent::new(
         Entity::Monster,
         Action::Updated,
-        project_id,
+        campaign_tag_id,
         monster_id,
     ));
     Ok((StatusCode::CREATED, Json(row)))
@@ -118,12 +118,12 @@ pub async fn update_monster_spell(
 
     qb.build().execute(&state.pool).await?;
 
-    let project_id = monster_project(&state, monster_id).await?;
+    let campaign_tag_id = monster_project(&state, monster_id).await?;
     let row = fetch_row(&state, id).await?;
     state.publish(ChangeEvent::new(
         Entity::Monster,
         Action::Updated,
-        project_id,
+        campaign_tag_id,
         monster_id,
     ));
     Ok(Json(row))
@@ -139,11 +139,11 @@ pub async fn delete_monster_spell(
         .execute(&state.pool)
         .await?;
 
-    let project_id = monster_project(&state, monster_id).await?;
+    let campaign_tag_id = monster_project(&state, monster_id).await?;
     state.publish(ChangeEvent::new(
         Entity::Monster,
         Action::Updated,
-        project_id,
+        campaign_tag_id,
         monster_id,
     ));
     Ok(StatusCode::NO_CONTENT)
@@ -151,7 +151,7 @@ pub async fn delete_monster_spell(
 
 /// Campanha da ficha (`None` = bestiário global); 404 se ela não existe.
 async fn monster_project(state: &AppState, monster_id: Uuid) -> AppResult<Option<Uuid>> {
-    sqlx::query_scalar::<_, Option<Uuid>>("SELECT project_id FROM monsters WHERE id = $1")
+    sqlx::query_scalar::<_, Option<Uuid>>("SELECT campaign_tag_id FROM monsters WHERE id = $1")
         .bind(monster_id)
         .fetch_optional(&state.pool)
         .await?

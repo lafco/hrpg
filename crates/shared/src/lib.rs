@@ -22,12 +22,7 @@ pub const RECURRENCE_FREQS: [&str; 4] = ["daily", "weekly", "monthly", "yearly"]
 /// `shared` é visível nos dois perfis pessoais; `me`, `her` e `dnd` são
 /// exclusivos. `dnd` é um espaço de trabalho (campanhas de RPG), não uma
 /// pessoa: seus projetos são campanhas.
-pub const PROJECT_PROFILES: [&str; 4] = ["me", "her", "shared", "dnd"];
-
-/// Perfil atribuído a novos projetos quando nenhum é informado.
-pub const DEFAULT_PROJECT_PROFILE: &str = "me";
-
-/// Seções criadas junto com uma campanha (projeto do perfil `dnd`).
+/// Seções criadas junto com uma campanha.
 ///
 /// São as colunas do acervo do livro. NPCs e Encontros não estão aqui: desde a
 /// `0051` os cards deles vivem no projeto interno da Mesa, cada um na própria
@@ -44,11 +39,6 @@ pub const DND_SECTION_NAMES: [&str; 5] = [
 /// `true` se a string é uma frequência de recorrência válida.
 pub fn is_valid_recurrence_freq(freq: &str) -> bool {
     RECURRENCE_FREQS.contains(&freq)
-}
-
-/// `true` se a string é um perfil de projeto válido.
-pub fn is_valid_project_profile(profile: &str) -> bool {
-    PROJECT_PROFILES.contains(&profile)
 }
 
 /// Próxima ocorrência a partir de `from`, dado a frequência e o intervalo
@@ -80,12 +70,12 @@ where
 }
 
 // ---------------------------------------------------------------------------
-// Project
+// Campaign
 // ---------------------------------------------------------------------------
 
 /// Um projeto contém seções e tarefas.
 #[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
-pub struct Project {
+pub struct Campaign {
     pub id: Uuid,
     pub name: String,
     pub description: String,
@@ -96,11 +86,9 @@ pub struct Project {
     pub position: f64,
     pub archived: bool,
     /// Projeto especial que guarda os cards das anotações ("Notas").
-    pub is_journal: bool,
+    pub is_notes: bool,
     /// Projeto interno da Mesa: guarda os NPCs e encontros, fora do board.
     pub is_mesa: bool,
-    /// Perfil dono do projeto: `me`, `her` ou `shared` (visível nos dois).
-    pub profile: String,
     /// Mostra o catálogo do livro nas colunas do board (perfil `dnd`).
     /// Desligado em campanha com acervo próprio, como o Ghost of Saltmarsh.
     pub show_catalogs: bool,
@@ -110,7 +98,7 @@ pub struct Project {
 
 /// Payload para criar um projeto.
 #[derive(Debug, Clone, Deserialize)]
-pub struct CreateProject {
+pub struct CreateCampaign {
     pub name: String,
     #[serde(default)]
     pub description: Option<String>,
@@ -120,14 +108,11 @@ pub struct CreateProject {
     /// Quando omitida, o projeto vai para o fim da lista.
     #[serde(default)]
     pub position: Option<f64>,
-    /// Perfil dono (`me`/`her`/`shared`); padrão `me`.
-    #[serde(default)]
-    pub profile: Option<String>,
 }
 
 /// Payload para atualizar um projeto (campos ausentes são mantidos).
 #[derive(Debug, Clone, Default, Deserialize)]
-pub struct UpdateProject {
+pub struct UpdateCampaign {
     #[serde(default)]
     pub name: Option<String>,
     #[serde(default)]
@@ -138,9 +123,6 @@ pub struct UpdateProject {
     pub archived: Option<bool>,
     #[serde(default)]
     pub position: Option<f64>,
-    /// Novo perfil dono (`me`/`her`/`shared`).
-    #[serde(default)]
-    pub profile: Option<String>,
     /// Liga/desliga o catálogo do livro nas colunas do board.
     #[serde(default)]
     pub show_catalogs: Option<bool>,
@@ -154,7 +136,7 @@ pub struct UpdateProject {
 #[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
 pub struct Section {
     pub id: Uuid,
-    pub project_id: Uuid,
+    pub campaign_id: Uuid,
     pub name: String,
     pub position: f64,
     pub created_at: DateTime<Utc>,
@@ -178,17 +160,17 @@ pub struct UpdateSection {
 }
 
 // ---------------------------------------------------------------------------
-// Task
+// Card
 // ---------------------------------------------------------------------------
 
 /// Uma tarefa (cartão do board). `section_id` nulo = inbox/backlog.
 #[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
-pub struct Task {
+pub struct Card {
     pub id: Uuid,
     /// Projeto onde o card vive (na Mesa, o projeto interno).
-    pub project_id: Uuid,
+    pub campaign_id: Uuid,
     /// Campanha do card. Só etiqueta: serve de filtro, não prende o card ao projeto.
-    pub campaign_id: Option<Uuid>,
+    pub campaign_tag_id: Option<Uuid>,
     pub section_id: Option<Uuid>,
     pub title: String,
     pub notes: String,
@@ -199,22 +181,14 @@ pub struct Task {
     /// Intervalo da recorrência ("a cada N"). Sempre >= 1.
     pub recurrence_interval: i32,
     /// Card pai (vínculo pai/filho). `None` = card raiz.
-    pub parent_id: Option<Uuid>,
-    /// Planta a que o card pertence (módulo Plantas). `None` = sem vínculo.
-    pub plant_id: Option<Uuid>,
-    /// Fase do cultivo que gerou o card (`None` em cards manuais).
-    pub plant_fase_id: Option<Uuid>,
-    /// Origem do card na planta: `cultivo` (gerado pelo template) ou `cuidado` (manual).
-    pub plant_origin: String,
-    /// Item do template de cultivo que gerou o card (`None` em cards manuais).
-    pub cultivo_item_id: Option<Uuid>,
+    pub parent_card_id: Option<Uuid>,
     pub position: f64,
     /// Monstros no combate (encontros da campanha); 0 nos demais cards.
     pub monster_count: i32,
     /// Resumo cacheado dos monstros ("3x Goblin, 1x Ogre"); vazio nos demais cards.
     pub encounter_summary: String,
     /// Local onde o encontro acontece: card da coluna "Locais e regiões".
-    /// A região sai do pai desse card (`parent_id`).
+    /// A região sai do pai desse card (`parent_card_id`).
     pub place_id: Option<Uuid>,
     /// Ouro disponível no encontro (peças de ouro); 0 nos demais cards.
     pub loot_gold: i32,
@@ -229,13 +203,13 @@ pub struct Task {
 }
 
 #[derive(Debug, Clone, Deserialize)]
-pub struct CreateTask {
+pub struct CreateCard {
     pub title: String,
     #[serde(default)]
     pub notes: Option<String>,
     /// Campanha do card (etiqueta de filtro).
     #[serde(default)]
-    pub campaign_id: Option<Uuid>,
+    pub campaign_tag_id: Option<Uuid>,
     #[serde(default)]
     pub section_id: Option<Uuid>,
     #[serde(default)]
@@ -248,10 +222,7 @@ pub struct CreateTask {
     pub recurrence_interval: Option<i32>,
     /// Card pai, quando este card é criado como filho.
     #[serde(default)]
-    pub parent_id: Option<Uuid>,
-    /// Planta a que o card pertence (módulo Plantas).
-    #[serde(default)]
-    pub plant_id: Option<Uuid>,
+    pub parent_card_id: Option<Uuid>,
     /// Quando omitida, a tarefa vai para o fim da seção.
     #[serde(default)]
     pub position: Option<f64>,
@@ -273,7 +244,7 @@ pub struct CreateTask {
 /// campos nuláveis (`due_date`, `section_id`, `recurrence_freq`), enviar `null`
 /// limpa o valor.
 #[derive(Debug, Clone, Default, Deserialize)]
-pub struct UpdateTask {
+pub struct UpdateCard {
     #[serde(default)]
     pub title: Option<String>,
     #[serde(default)]
@@ -294,7 +265,7 @@ pub struct UpdateTask {
     pub monster_count: Option<i32>,
     /// Campanha do card; `null` tira a etiqueta.
     #[serde(default, deserialize_with = "double_option")]
-    pub campaign_id: Option<Option<Uuid>>,
+    pub campaign_tag_id: Option<Option<Uuid>>,
     /// Local do encontro; `null` remove o vínculo.
     #[serde(default, deserialize_with = "double_option")]
     pub place_id: Option<Option<Uuid>>,
@@ -311,15 +282,12 @@ pub struct UpdateTask {
     pub recurrence_interval: Option<i32>,
     /// Card pai; `null` remove o vínculo (torna raiz).
     #[serde(default, deserialize_with = "double_option")]
-    pub parent_id: Option<Option<Uuid>>,
-    /// Planta do card; `null` remove o vínculo.
-    #[serde(default, deserialize_with = "double_option")]
-    pub plant_id: Option<Option<Uuid>>,
+    pub parent_card_id: Option<Option<Uuid>>,
     /// Move a tarefa para outro projeto: vai para a coluna do destino com o
     /// mesmo nome da coluna atual (Encontros -> Encontros); sem equivalente, cai
-    /// na Inbox. Planta e local do card são perdidos (são do projeto de origem).
+    /// na Inbox. O local do card é perdido (é do projeto de origem).
     #[serde(default)]
-    pub project_id: Option<Uuid>,
+    pub campaign_id: Option<Uuid>,
     #[serde(default, deserialize_with = "double_option")]
     pub section_id: Option<Option<Uuid>>,
 }
@@ -332,9 +300,9 @@ pub struct UpdateTask {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Entity {
-    Project,
+    Campaign,
     Section,
-    Task,
+    Card,
     Category,
     Comment,
     ChecklistItem,
@@ -343,9 +311,6 @@ pub enum Entity {
     CanvasNode,
     CanvasEdge,
     CanvasStroke,
-    Planta,
-    PlantaFase,
-    PlantaCultivo,
     Character,
     CharacterEntry,
     Monster,
@@ -374,17 +339,17 @@ pub struct ChangeEvent {
     pub entity: Entity,
     pub action: Action,
     /// Projeto relacionado (para o cliente filtrar).
-    pub project_id: Option<Uuid>,
+    pub campaign_id: Option<Uuid>,
     /// Id da entidade que mudou.
     pub id: Uuid,
 }
 
 impl ChangeEvent {
-    pub fn new(entity: Entity, action: Action, project_id: Option<Uuid>, id: Uuid) -> Self {
+    pub fn new(entity: Entity, action: Action, campaign_id: Option<Uuid>, id: Uuid) -> Self {
         Self {
             entity,
             action,
-            project_id,
+            campaign_id,
             id,
         }
     }
@@ -398,7 +363,7 @@ impl ChangeEvent {
 #[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
 pub struct Category {
     pub id: Uuid,
-    pub project_id: Uuid,
+    pub campaign_id: Uuid,
     pub name: String,
     pub color: String,
     pub created_at: DateTime<Utc>,
@@ -422,8 +387,8 @@ pub struct UpdateCategory {
 
 /// Associação card <-> categoria.
 #[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
-pub struct TaskCategory {
-    pub task_id: Uuid,
+pub struct CardCategory {
+    pub card_id: Uuid,
     pub category_id: Uuid,
 }
 
@@ -434,7 +399,7 @@ pub struct TaskCategory {
 #[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
 pub struct Comment {
     pub id: Uuid,
-    pub task_id: Uuid,
+    pub card_id: Uuid,
     pub body: String,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
@@ -458,7 +423,7 @@ pub struct UpdateComment {
 #[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
 pub struct ChecklistItem {
     pub id: Uuid,
-    pub task_id: Uuid,
+    pub card_id: Uuid,
     pub content: String,
     pub done: bool,
     pub position: f64,
@@ -490,13 +455,13 @@ pub struct UpdateChecklistItem {
 /// Uma anotação markdown: a anotação diária, a sessão de campanha, a nota
 /// de mundo da campanha ou a nota solta (sem dia e sem campanha).
 #[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
-pub struct JournalEntry {
+pub struct Note {
     pub id: Uuid,
     /// Data da anotação diária e da sessão. Nula nas notas (de mundo e soltas).
     pub entry_date: Option<NaiveDate>,
     /// Campanha da sessão/nota (`None` = anotação diária, nota solta ou sessão
     /// sem campanha). É etiqueta: serve de filtro na Mesa.
-    pub project_id: Option<Uuid>,
+    pub campaign_id: Option<Uuid>,
     /// Título da sessão/nota; vazio nas anotações diárias.
     pub title: String,
     /// `session` (planejamento e histórico de uma noite) ou `note` (mundo ou
@@ -519,7 +484,7 @@ pub struct JournalBookmark {
     pub pos: usize,
 }
 
-/// Tipos de anotação aceitos em `journal_entries.kind`.
+/// Tipos de anotação aceitos em `notes.kind`.
 pub const JOURNAL_KINDS: [&str; 2] = ["session", "note"];
 
 /// `true` se a string é um tipo de anotação válido.
@@ -533,8 +498,8 @@ pub fn is_valid_journal_kind(kind: &str) -> bool {
 #[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
 pub struct JournalLink {
     pub id: Uuid,
-    pub entry_id: Uuid,
-    pub task_id: Option<Uuid>,
+    pub note_id: Uuid,
+    pub card_id: Option<Uuid>,
     /// Título do card vinculado (para exibir sem carregar as tarefas).
     pub task_title: Option<String>,
     /// Projeto do card vinculado; `None` nos demais alvos. O cliente usa para
@@ -567,13 +532,13 @@ pub struct JournalLink {
     pub created_at: DateTime<Utc>,
 }
 
-/// Cria um vínculo: informe um alvo — `task_id`, `character_id`, `monster_id`,
+/// Cria um vínculo: informe um alvo — `card_id`, `character_id`, `monster_id`,
 /// `spell_id`, `item_id`, `class_id`, `species_id`, `background_id` ou
 /// `feat_id` —, nunca mais de um.
 #[derive(Debug, Clone, Default, Deserialize)]
 pub struct CreateJournalLink {
     #[serde(default)]
-    pub task_id: Option<Uuid>,
+    pub card_id: Option<Uuid>,
     #[serde(default)]
     pub character_id: Option<Uuid>,
     #[serde(default)]
@@ -593,13 +558,13 @@ pub struct CreateJournalLink {
 }
 
 #[derive(Debug, Clone, Deserialize)]
-pub struct CreateJournalEntry {
+pub struct CreateNote {
     /// Data da anotação diária ou da sessão; ausente nas notas.
     #[serde(default)]
     pub entry_date: Option<NaiveDate>,
     /// Quando presente, a nota pertence à campanha.
     #[serde(default)]
-    pub project_id: Option<Uuid>,
+    pub campaign_id: Option<Uuid>,
     #[serde(default)]
     pub title: Option<String>,
     /// `session` ou `note`; sem ele, a nota da campanha é sessão e a anotação
@@ -614,7 +579,7 @@ pub struct CreateJournalEntry {
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
-pub struct UpdateJournalEntry {
+pub struct UpdateNote {
     #[serde(default)]
     pub title: Option<String>,
     #[serde(default)]
@@ -626,7 +591,7 @@ pub struct UpdateJournalEntry {
     pub archived: Option<bool>,
     /// Campanha da sessão; `null` deixa a sessão sem campanha.
     #[serde(default, deserialize_with = "double_option")]
-    pub project_id: Option<Option<Uuid>>,
+    pub campaign_id: Option<Option<Uuid>>,
     /// Data da sessão; `null` deixa a sessão sem data (a planejar).
     #[serde(default, deserialize_with = "double_option")]
     pub entry_date: Option<Option<NaiveDate>>,
@@ -647,7 +612,7 @@ pub struct UpdateJournalEntry {
 pub struct EncounterMonster {
     pub id: Uuid,
     /// Card do encontro (tarefa da coluna Encontros).
-    pub task_id: Uuid,
+    pub card_id: Uuid,
     pub monster_id: Uuid,
     pub quantity: i32,
     pub position: f64,
@@ -699,14 +664,14 @@ pub fn is_valid_npc_status(status: &str) -> bool {
 
 /// Ficha de um NPC: uma linha por card da coluna `NPCs` da campanha.
 ///
-/// O nome não está aqui: é o título do card (`tasks.title`). `monster_id`
+/// O nome não está aqui: é o título do card (`cards.title`). `monster_id`
 /// apenas aponta para o stat block do bestiário usado quando o NPC entra no
 /// combate; a ficha não guarda números próprios.
 #[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
 pub struct NpcSheet {
     pub id: Uuid,
     /// Card do NPC (tarefa da coluna NPCs).
-    pub task_id: Uuid,
+    pub card_id: Uuid,
     pub alias: String,
     pub portrait_url: String,
     pub color: String,
@@ -761,7 +726,7 @@ pub struct NpcSheet {
 pub struct LootItem {
     pub id: Uuid,
     /// Card do encontro.
-    pub task_id: Uuid,
+    pub card_id: Uuid,
     /// Item do catálogo da Mesa.
     pub item_id: Uuid,
     pub quantity: i32,
@@ -1081,9 +1046,9 @@ pub struct Canvas {
     pub id: Uuid,
     pub name: String,
     /// Perfil dono do mapa (`me`, `her`, `shared` ou `dnd`).
-    pub profile: String,
+
     /// Campanha do mapa (perfil `dnd`); `None` = mapa solto no perfil.
-    pub project_id: Option<Uuid>,
+    pub campaign_id: Option<Uuid>,
     /// Posição de ordenação entre canvas (fractional index).
     pub position: f64,
     /// Cadeado: o mapa não aceita mudanças de layout (mover, redimensionar,
@@ -1101,7 +1066,7 @@ pub struct CanvasNode {
     /// `card`, `note` ou `image`.
     pub kind: String,
     /// Tarefa referenciada (apenas para `kind = "card"`).
-    pub task_id: Option<Uuid>,
+    pub card_id: Option<Uuid>,
     /// Conteúdo da nota (apenas para `kind = "note"`).
     pub text: String,
     /// Cor em formato CSS (opcional).
@@ -1158,11 +1123,10 @@ pub struct CanvasGraph {
 pub struct CreateCanvas {
     pub name: String,
     /// Perfil dono; padrão `me`.
-    #[serde(default)]
-    pub profile: Option<String>,
+
     /// Campanha do mapa (perfil `dnd`).
     #[serde(default)]
-    pub project_id: Option<Uuid>,
+    pub campaign_id: Option<Uuid>,
     /// Quando omitida, vai para o fim da lista.
     #[serde(default)]
     pub position: Option<f64>,
@@ -1176,7 +1140,7 @@ pub struct UpdateCanvas {
     pub position: Option<f64>,
     /// Campanha do mapa; `null` desliga o vínculo.
     #[serde(default, deserialize_with = "double_option")]
-    pub project_id: Option<Option<Uuid>>,
+    pub campaign_id: Option<Option<Uuid>>,
     /// Trava/destrava o layout do mapa.
     #[serde(default)]
     pub locked: Option<bool>,
@@ -1188,7 +1152,7 @@ pub struct CreateCanvasNode {
     pub kind: String,
     /// Tarefa referenciada; obrigatória quando `kind = "card"`.
     #[serde(default)]
-    pub task_id: Option<Uuid>,
+    pub card_id: Option<Uuid>,
     #[serde(default)]
     pub text: Option<String>,
     #[serde(default)]
@@ -1248,153 +1212,6 @@ pub struct CreateCanvasStroke {
     pub color: Option<String>,
     #[serde(default)]
     pub width: Option<f64>,
-}
-
-// ---------------------------------------------------------------------------
-// Planta (módulo Plantas)
-// ---------------------------------------------------------------------------
-
-/// Uma planta: agrupa cards numa linha do tempo por dia. A data de início
-/// ancora o cultivo (rótulo "Dia +N" e geração automática de cards a partir
-/// do template).
-#[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
-pub struct Planta {
-    pub id: Uuid,
-    pub name: String,
-    pub start_date: Option<NaiveDate>,
-    /// Fase atual do cultivo (`None` = ainda não definida). Itens de fases
-    /// anteriores à fase atual não geram mais cards futuros.
-    pub current_fase_id: Option<Uuid>,
-    /// `true` quando a planta tem itens no template de cultivo (usado para
-    /// destacar essas plantas na lista).
-    #[sqlx(skip)]
-    pub has_cultivo: bool,
-    pub archived: bool,
-    pub position: f64,
-    pub created_at: DateTime<Utc>,
-    pub updated_at: DateTime<Utc>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-pub struct CreatePlanta {
-    pub name: String,
-    #[serde(default)]
-    pub start_date: Option<NaiveDate>,
-    #[serde(default)]
-    pub position: Option<f64>,
-}
-
-/// Campos ausentes são mantidos; `start_date: null` limpa a data de início.
-#[derive(Debug, Clone, Default, Deserialize)]
-pub struct UpdatePlanta {
-    #[serde(default)]
-    pub name: Option<String>,
-    #[serde(default, deserialize_with = "double_option")]
-    pub start_date: Option<Option<NaiveDate>>,
-    /// Fase atual do cultivo; `null` limpa (volta a gerar todas as fases).
-    #[serde(default, deserialize_with = "double_option")]
-    pub current_fase_id: Option<Option<Uuid>>,
-    #[serde(default)]
-    pub archived: Option<bool>,
-    #[serde(default)]
-    pub position: Option<f64>,
-}
-
-// ---------------------------------------------------------------------------
-// Cultivo (fases e template de geração de cards)
-// ---------------------------------------------------------------------------
-
-/// Fase de um cultivo (ex.: plantar, germinar, florescer, colher).
-#[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
-pub struct PlantaFase {
-    pub id: Uuid,
-    pub planta_id: Uuid,
-    pub name: String,
-    pub position: i32,
-    pub created_at: DateTime<Utc>,
-    pub updated_at: DateTime<Utc>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-pub struct CreatePlantaFase {
-    pub name: String,
-    #[serde(default)]
-    pub position: Option<i32>,
-}
-
-#[derive(Debug, Clone, Default, Deserialize)]
-pub struct UpdatePlantaFase {
-    #[serde(default)]
-    pub name: Option<String>,
-    #[serde(default)]
-    pub position: Option<i32>,
-}
-
-/// Item do template de cultivo: um card gerado `offset_days` dias após o
-/// início da planta, repetido `recurrence_count` vezes no total, espaçado por
-/// `recurrence_interval` dias.
-#[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
-pub struct PlantaCultivo {
-    pub id: Uuid,
-    pub planta_id: Uuid,
-    pub fase_id: Uuid,
-    pub title: String,
-    pub notes: String,
-    pub offset_days: i32,
-    /// Dias entre repetições. Sempre >= 1.
-    pub recurrence_interval: i32,
-    /// Quantidade total de cards gerados (1 = ocorrência única). Sempre >= 1.
-    pub recurrence_count: i32,
-    pub position: i32,
-    pub created_at: DateTime<Utc>,
-    pub updated_at: DateTime<Utc>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-pub struct CreatePlantaCultivo {
-    pub fase_id: Uuid,
-    pub title: String,
-    #[serde(default)]
-    pub notes: Option<String>,
-    #[serde(default)]
-    pub offset_days: Option<i32>,
-    /// Dias entre repetições; padrão 1.
-    #[serde(default)]
-    pub recurrence_interval: Option<i32>,
-    /// Quantidade total de cards ("vezes"); padrão 1 (ocorrência única).
-    #[serde(default)]
-    pub recurrence_count: Option<i32>,
-    #[serde(default)]
-    pub position: Option<i32>,
-}
-
-/// Campos ausentes são mantidos.
-#[derive(Debug, Clone, Default, Deserialize)]
-pub struct UpdatePlantaCultivo {
-    #[serde(default)]
-    pub fase_id: Option<Uuid>,
-    #[serde(default)]
-    pub title: Option<String>,
-    #[serde(default)]
-    pub notes: Option<String>,
-    #[serde(default)]
-    pub offset_days: Option<i32>,
-    #[serde(default)]
-    pub recurrence_interval: Option<i32>,
-    #[serde(default)]
-    pub recurrence_count: Option<i32>,
-    #[serde(default)]
-    pub position: Option<i32>,
-}
-
-/// Desloca o cultivo de uma planta em `days` dias (positivo = adiar).
-/// Com `fase_id`, desloca apenas os itens da fase e das fases seguintes;
-/// sem `fase_id`, desloca tudo (início e todos os cards não concluídos).
-#[derive(Debug, Clone, Deserialize)]
-pub struct ShiftPlanta {
-    pub days: i32,
-    #[serde(default)]
-    pub fase_id: Option<Uuid>,
 }
 
 // ---------------------------------------------------------------------------
@@ -1473,7 +1290,7 @@ pub fn is_valid_coin(key: &str) -> bool {
 pub struct Character {
     pub id: Uuid,
     /// Campanha da ficha (`None` = ficha sem campanha). É etiqueta de filtro.
-    pub campaign_id: Option<Uuid>,
+    pub campaign_tag_id: Option<Uuid>,
     pub name: String,
     pub class: String,
     pub level: i32,
@@ -1560,7 +1377,7 @@ pub struct Character {
 pub struct CreateCharacter {
     /// Campanha da ficha; opcional.
     #[serde(default)]
-    pub campaign_id: Option<Uuid>,
+    pub campaign_tag_id: Option<Uuid>,
     pub name: String,
     #[serde(default)]
     pub class: Option<String>,
@@ -1940,7 +1757,7 @@ pub fn is_valid_monster_kind(kind: &str) -> bool {
 
 /// Monstro do bestiário: o stat block do Monster Manual 2024.
 ///
-/// `project_id` nulo é o bestiário global (importado do livro); preenchido, é
+/// `campaign_id` nulo é o bestiário global (importado do livro); preenchido, é
 /// homebrew daquela campanha. Os blocos de texto (`traits`, `actions`, …) são
 /// `[{name, body}]` em Markdown, na ordem do livro; `translation` repete a
 /// mesma forma só nos campos já traduzidos.
@@ -1948,7 +1765,7 @@ pub fn is_valid_monster_kind(kind: &str) -> bool {
 pub struct Monster {
     pub id: Uuid,
     /// `None` = bestiário global; `Some` = homebrew da campanha.
-    pub project_id: Option<Uuid>,
+    pub campaign_tag_id: Option<Uuid>,
     pub name: String,
     /// T (miúdo) … G (gigante).
     pub size: String,
@@ -2054,7 +1871,7 @@ impl Monster {
 #[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
 pub struct MonsterSummary {
     pub id: Uuid,
-    pub project_id: Option<Uuid>,
+    pub campaign_tag_id: Option<Uuid>,
     pub name: String,
     pub size: String,
     pub kind: String,
@@ -2236,13 +2053,13 @@ pub struct MonsterPatch {
     pub archived: Option<bool>,
 }
 
-/// Criação: `name` e o resto opcional. Sem `project_id`, nasce no bestiário
+/// Criação: `name` e o resto opcional. Sem `campaign_id`, nasce no bestiário
 /// global; com ele, é homebrew da campanha.
 #[derive(Debug, Clone, Deserialize)]
 pub struct CreateMonster {
     pub name: String,
     #[serde(default)]
-    pub project_id: Option<Uuid>,
+    pub campaign_tag_id: Option<Uuid>,
     #[serde(flatten)]
     pub patch: MonsterPatch,
 }
@@ -2253,7 +2070,7 @@ pub type UpdateMonster = MonsterPatch;
 /// Destino de uma cópia do bestiário global para a campanha.
 #[derive(Debug, Clone, Deserialize)]
 pub struct DuplicateMonster {
-    pub project_id: Uuid,
+    pub campaign_tag_id: Uuid,
 }
 
 /// XP por nível de desafio, como o livro imprime a tabela.
@@ -2770,7 +2587,7 @@ pub fn is_valid_spell_level(level: i32) -> bool {
 
 /// Magia do catálogo: a ficha inteira (tempo, alcance, componentes, texto).
 ///
-/// `project_id` nulo é o catálogo global (importado do Player's Handbook);
+/// `campaign_id` nulo é o catálogo global (importado do Player's Handbook);
 /// preenchido, é magia de casa daquela campanha. `body` e `higher_level` são
 /// Markdown na ordem do livro, e `translation` repete só o que já foi
 /// traduzido para pt-BR.
@@ -2778,7 +2595,7 @@ pub fn is_valid_spell_level(level: i32) -> bool {
 pub struct Spell {
     pub id: Uuid,
     /// `None` = catálogo global; `Some` = magia de casa da campanha.
-    pub project_id: Option<Uuid>,
+    pub campaign_tag_id: Option<Uuid>,
     pub name: String,
     /// Livro de origem: `XPHB` (PHB 2024) ou `PHB` (PHB 2014).
     pub source: String,
@@ -2848,7 +2665,7 @@ impl Spell {
 #[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
 pub struct SpellSummary {
     pub id: Uuid,
-    pub project_id: Option<Uuid>,
+    pub campaign_tag_id: Option<Uuid>,
     pub name: String,
     pub source: String,
     pub source_page: Option<i32>,
@@ -2959,13 +2776,13 @@ pub struct SpellPatch {
     pub archived: Option<bool>,
 }
 
-/// Criação: `name` e o resto opcional. Sem `project_id`, nasce no catálogo
+/// Criação: `name` e o resto opcional. Sem `campaign_id`, nasce no catálogo
 /// global; com ele, é magia de casa da campanha.
 #[derive(Debug, Clone, Deserialize)]
 pub struct CreateSpell {
     pub name: String,
     #[serde(default)]
-    pub project_id: Option<Uuid>,
+    pub campaign_tag_id: Option<Uuid>,
     #[serde(flatten)]
     pub patch: SpellPatch,
 }
@@ -2973,7 +2790,7 @@ pub struct CreateSpell {
 /// Destino de uma cópia da magia global para a campanha.
 #[derive(Debug, Clone, Deserialize)]
 pub struct DuplicateSpell {
-    pub project_id: Uuid,
+    pub campaign_tag_id: Uuid,
 }
 
 /// Nome e texto da magia em pt-BR. Campo ausente cai no inglês, como no

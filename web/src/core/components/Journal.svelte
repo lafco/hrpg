@@ -24,7 +24,7 @@
   } from '../noteTokens';
   import { stripBold } from '../noteMarkup';
   import type { NoteEditorHandle } from '../noteEditor';
-  import type { JournalEntry } from '../types';
+  import type { Note } from '../types';
 
   const WEEKDAYS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
   const MONTHS = [
@@ -217,12 +217,12 @@
     );
   });
   const cards = $derived(store.journalDayTasks);
-  const projects = $derived(store.visibleProjects.filter((p) => !p.is_journal));
+  const campaigns = $derived(store.visibleProjects.filter((p) => !p.is_notes));
 
   /** Nome do projeto de um card (os cards do `@` cruzam as campanhas). */
   function projectName(id: string | null): string {
     if (!id) return '';
-    return store.projects.find((project) => project.id === id)?.name ?? '';
+    return store.campaigns.find((project) => project.id === id)?.name ?? '';
   }
 
   /**
@@ -235,8 +235,8 @@
     const journalProjectId = store.journalProject?.id;
     for (const task of store.visibleNoteTasks) {
       // Os cards do container "Notas" são o diário, não um lugar a citar.
-      if (task.project_id === journalProjectId) continue;
-      const project = projectName(task.project_id);
+      if (task.campaign_id === journalProjectId) continue;
+      const project = projectName(task.campaign_id);
       targets.push({
         kind: 'card',
         id: task.id,
@@ -465,7 +465,7 @@
     timers.delete(id);
   }
 
-  function scheduleSave(entry: JournalEntry, value: string) {
+  function scheduleSave(entry: Note, value: string) {
     clearTimer(entry.id);
     timers.set(
       entry.id,
@@ -476,7 +476,7 @@
     );
   }
 
-  function saveNow(entry: JournalEntry, value: string) {
+  function saveNow(entry: Note, value: string) {
     clearTimer(entry.id);
     // Sem mudança não há PATCH: o eco da resposta não pode mexer no que a nota
     // tem de bookmarks nem no foco de quem está lendo.
@@ -486,7 +486,7 @@
 
   // --- Notas soltas (mesmo autosave, só que por nota) ------------------------
 
-  function scheduleSaveNote(note: JournalEntry, value: string) {
+  function scheduleSaveNote(note: Note, value: string) {
     clearTimer(note.id);
     timers.set(
       note.id,
@@ -497,21 +497,21 @@
     );
   }
 
-  function saveNoteNow(note: JournalEntry, value: string) {
+  function saveNoteNow(note: Note, value: string) {
     clearTimer(note.id);
     if (value === note.content) return;
     void store.updateJournalNote(note.id, { content: value });
   }
 
   /** O título é gravado ao sair do campo, como os demais campos da ficha. */
-  function saveNoteTitle(note: JournalEntry, value: string) {
+  function saveNoteTitle(note: Note, value: string) {
     const title = value.trim();
     if (title === note.title) return;
     void store.updateJournalNote(note.id, { title });
   }
 
   /** Apaga a nota depois de confirmar: o texto não tem desfazer. */
-  function removeNote(note: JournalEntry) {
+  function removeNote(note: Note) {
     const label = note.title.trim() || 'sem título';
     if (!confirm(`Apagar a nota "${label}"? Não dá para desfazer.`)) return;
     clearTimer(note.id);
@@ -548,7 +548,7 @@
   }
 
   /** Conteúdo atual do editor (o editor é a fonte da verdade, evita defasagem). */
-  function currentContent(entry: JournalEntry): string {
+  function currentContent(entry: Note): string {
     return editors.get(entry.id)?.getValue() ?? entry.content;
   }
 
@@ -559,7 +559,7 @@
   }
 
   /** Linha atual do cursor (quando não há seleção). */
-  function createFromSelection(entry: JournalEntry) {
+  function createFromSelection(entry: Note) {
     const handle = editors.get(entry.id);
     if (!handle) return;
     const selection = handle.getSelection().trim();
@@ -568,7 +568,7 @@
   }
 
   /** Cria um card pai + um card filho para cada item de lista da anotação. */
-  async function createFromChecklist(entry: JournalEntry) {
+  async function createFromChecklist(entry: Note) {
     const handle = editors.get(entry.id);
     const content = currentContent(entry);
     const { title, notes, checklist } = parseCardNote(content);
@@ -583,7 +583,7 @@
   }
 
   function migrateCard(cardId: string, projectId: string) {
-    if (projectId) void store.updateTask(cardId, { project_id: projectId });
+    if (projectId) void store.updateTask(cardId, { campaign_id: projectId });
   }
 
   // --- Menu do editor: comandos "/" e vínculos "@" ------------------------
@@ -711,14 +711,14 @@
     return entries.some((entry) => entry.id === entryId);
   }
 
-  function onEditorChange(entry: JournalEntry, value: string) {
+  function onEditorChange(entry: Note, value: string) {
     scheduleSave(entry, value);
     const handle = editors.get(entry.id);
     if (handle) updateMenu(entry.id, handle);
   }
 
   /** Texto da nota em tela cheia: autosave por nota, igual ao do dia. */
-  function onNoteChange(note: JournalEntry, value: string) {
+  function onNoteChange(note: Note, value: string) {
     scheduleSaveNote(note, value);
     const handle = editors.get(note.id);
     if (handle) updateMenu(note.id, handle);
@@ -990,7 +990,7 @@
     return () => window.removeEventListener('keydown', onKey, true);
   });
 
-  function onBlur(entry: JournalEntry, value: string) {
+  function onBlur(entry: Note, value: string) {
     saveNow(entry, value);
     setTimeout(() => {
       if (menu && menu.entryId === entry.id) menu = null;
@@ -998,7 +998,7 @@
   }
 
   /** Saída do texto da nota em tela cheia (o menu fecha como no dia). */
-  function onNoteBlur(note: JournalEntry, value: string) {
+  function onNoteBlur(note: Note, value: string) {
     saveNoteNow(note, value);
     setTimeout(() => {
       if (menu && menu.entryId === note.id) menu = null;
@@ -1006,7 +1006,7 @@
   }
 
   /** Apaga a anotação do dia depois de confirmar. */
-  function removeEntry(entry: JournalEntry) {
+  function removeEntry(entry: Note) {
     if (!confirm('Remover esta anotação do dia? Não dá para desfazer.')) return;
     void store.deleteJournalEntry(entry.id);
   }
@@ -1315,7 +1315,7 @@
                 ariaLabel="Mover para projeto"
                 options={[
                   { value: '', label: 'Projeto…' },
-                  ...projects.map((project) => ({ value: project.id, label: project.name })),
+                  ...campaigns.map((project) => ({ value: project.id, label: project.name })),
                 ]}
                 onchange={(projectId) => migrateCard(card.id, String(projectId))}
               />

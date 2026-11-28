@@ -21,7 +21,7 @@ use hrpg_core::state::AppState;
 ///
 /// O nome traduzido sai da tradução (jsonb) já na lista: sem ele a busca e a
 /// linha do card ficavam só com o nome do livro, em inglês.
-const SUMMARY_COLUMNS: &str = "id, project_id, name, source, source_page, level, school, \
+const SUMMARY_COLUMNS: &str = "id, campaign_tag_id, name, source, source_page, level, school, \
      casting_time, range, duration, concentration, ritual, damage_types, saving_throw, classes, \
      subclasses, color, position, archived, translated_at, updated_at, body, attack, \
      NULLIF(json_extract(translation, '$.name'), '') AS translated_name";
@@ -32,7 +32,7 @@ pub struct SpellFilter {
     /// Com a campanha, lista o catálogo global mais o homebrew dela; sem ela,
     /// só o global.
     #[serde(default)]
-    pub project_id: Option<Uuid>,
+    pub campaign_tag_id: Option<Uuid>,
     /// Sem campanha, lista tudo: o global mais o homebrew de todas as campanhas
     /// (é o que a Mesa mostra no filtro "Todas as campanhas").
     #[serde(default)]
@@ -74,18 +74,18 @@ pub async fn list_spells(
     let mut qb =
         QueryBuilder::<Sqlite>::new(format!("SELECT {SUMMARY_COLUMNS} FROM spells WHERE TRUE"));
 
-    match filter.project_id {
-        Some(project_id) if filter.homebrew.unwrap_or(false) => {
-            qb.push(" AND project_id = ").push_bind(project_id);
+    match filter.campaign_tag_id {
+        Some(campaign_tag_id) if filter.homebrew.unwrap_or(false) => {
+            qb.push(" AND campaign_tag_id = ").push_bind(campaign_tag_id);
         }
-        Some(project_id) => {
-            qb.push(" AND (project_id IS NULL OR project_id = ")
-                .push_bind(project_id)
+        Some(campaign_tag_id) => {
+            qb.push(" AND (campaign_tag_id IS NULL OR campaign_tag_id = ")
+                .push_bind(campaign_tag_id)
                 .push(")");
         }
         None if filter.all => {}
         None => {
-            qb.push(" AND project_id IS NULL");
+            qb.push(" AND campaign_tag_id IS NULL");
         }
     }
 
@@ -157,7 +157,7 @@ pub async fn get_spell(
     Ok(Json(spell.with_combat()))
 }
 
-/// Cria uma magia de casa (sem `project_id`, entra no catálogo global).
+/// Cria uma magia de casa (sem `campaign_tag_id`, entra no catálogo global).
 pub async fn create_spell(
     State(state): State<AppState>,
     Json(payload): Json<CreateSpell>,
@@ -169,18 +169,18 @@ pub async fn create_spell(
 
     let position = sqlx::query_scalar::<_, f64>(
         "SELECT CAST(COALESCE(MAX(position), 0) AS REAL) + 1 FROM spells \
-         WHERE project_id IS NOT DISTINCT FROM $1 AND NOT archived",
+         WHERE campaign_tag_id IS NOT DISTINCT FROM $1 AND NOT archived",
     )
-    .bind(payload.project_id)
+    .bind(payload.campaign_tag_id)
     .fetch_one(&state.pool)
     .await?;
 
     let created = sqlx::query_as::<_, Spell>(
-        "INSERT INTO spells (id, project_id, name, position) \
+        "INSERT INTO spells (id, campaign_tag_id, name, position) \
          VALUES ($1, $2, $3, $4) RETURNING *",
     )
     .bind(Uuid::new_v4())
-    .bind(payload.project_id)
+    .bind(payload.campaign_tag_id)
     .bind(name)
     .bind(position)
     .fetch_one(&state.pool)
@@ -191,7 +191,7 @@ pub async fn create_spell(
     state.publish(ChangeEvent::new(
         Entity::Spell,
         Action::Created,
-        spell.project_id,
+        spell.campaign_tag_id,
         spell.id,
     ));
 
@@ -209,7 +209,7 @@ pub async fn update_spell(
     state.publish(ChangeEvent::new(
         Entity::Spell,
         Action::Updated,
-        spell.project_id,
+        spell.campaign_tag_id,
         spell.id,
     ));
 
@@ -220,8 +220,8 @@ pub async fn delete_spell(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
 ) -> AppResult<StatusCode> {
-    let project_id =
-        sqlx::query_scalar::<_, Option<Uuid>>("DELETE FROM spells WHERE id = $1 RETURNING project_id")
+    let campaign_tag_id =
+        sqlx::query_scalar::<_, Option<Uuid>>("DELETE FROM spells WHERE id = $1 RETURNING campaign_tag_id")
             .bind(id)
             .fetch_optional(&state.pool)
             .await?
@@ -230,7 +230,7 @@ pub async fn delete_spell(
     state.publish(ChangeEvent::new(
         Entity::Spell,
         Action::Deleted,
-        project_id,
+        campaign_tag_id,
         id,
     ));
 
@@ -244,11 +244,11 @@ pub async fn duplicate_spell(
     Path(id): Path<Uuid>,
     Json(payload): Json<DuplicateSpell>,
 ) -> AppResult<(StatusCode, Json<Spell>)> {
-    hrpg_core::ensure_project(&state.pool, payload.project_id).await?;
+    hrpg_core::ensure_project(&state.pool, payload.campaign_tag_id).await?;
 
     let spell = sqlx::query_as::<_, Spell>(
         "INSERT INTO spells ( \
-            id, project_id, name, source, source_page, level, school, casting_time, range, \
+            id, campaign_tag_id, name, source, source_page, level, school, casting_time, range, \
             components, material, duration, concentration, ritual, attack, saving_throw, \
             damage_types, conditions, classes, subclasses, body, higher_level, translation, translated_at, \
             notes, color, position \
@@ -258,12 +258,12 @@ pub async fn duplicate_spell(
             damage_types, conditions, classes, subclasses, body, higher_level, translation, translated_at, \
             notes, color, \
             (SELECT CAST(COALESCE(MAX(position), 0) AS REAL) + 1 FROM spells \
-             WHERE project_id = $2 AND NOT archived) \
+             WHERE campaign_tag_id = $2 AND NOT archived) \
          FROM spells WHERE id = $1 \
          RETURNING *",
     )
     .bind(id)
-    .bind(payload.project_id)
+    .bind(payload.campaign_tag_id)
     .fetch_optional(&state.pool)
     .await?
     .ok_or(AppError::NotFound)?;
@@ -271,7 +271,7 @@ pub async fn duplicate_spell(
     state.publish(ChangeEvent::new(
         Entity::Spell,
         Action::Created,
-        Some(payload.project_id),
+        Some(payload.campaign_tag_id),
         spell.id,
     ));
 

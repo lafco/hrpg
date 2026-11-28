@@ -127,11 +127,11 @@
     return { scope: null as Scope | null, term: q };
   });
 
-  const projectList = $derived(store.visibleProjects.filter((p) => !p.is_journal));
+  const projectList = $derived(store.visibleProjects.filter((p) => !p.is_notes));
 
   function projectName(id: string | null): string {
     if (!id) return '';
-    return store.projects.find((p) => p.id === id)?.name ?? '';
+    return store.campaigns.find((p) => p.id === id)?.name ?? '';
   }
 
   /** Avança para a fase seguinte, fixando o prefixo do escopo no campo. */
@@ -173,7 +173,7 @@
   const rpgCandidates = $derived.by<Candidate[]>(() => {
     const out: Candidate[] = [];
 
-    for (const task of store.tasks) {
+    for (const task of store.cards) {
       const npc = store.isNpcCard(task);
       const encounter = store.isEncounter(task);
       out.push({
@@ -185,7 +185,7 @@
             ? openMesaCard('npcs', task.id)
             : encounter
               ? openMesaCard('encontros', task.id)
-              : void store.openTaskInProject(task.project_id, task.id),
+              : void store.openTaskInProject(task.campaign_id, task.id),
       });
     }
 
@@ -202,7 +202,7 @@
       out.push({
         id: `character-${character.id}`,
         label: character.name,
-        meta: projectName(character.campaign_id) || 'Ficha',
+        meta: projectName(character.campaign_tag_id) || 'Ficha',
         run: () => void store.openCharacter(character.id),
       });
     }
@@ -263,13 +263,13 @@
 
     // Escopo de card: todos os projetos fora da Mesa; o acervo da campanha nela.
     if (scope === 'card') {
-      const list = rpg ? store.tasks : store.visibleCalendarTasks;
+      const list = rpg ? store.cards : store.visibleCalendarTasks;
       return rankFuzzy(term, list, (t) => t.title, MAX).map((m) => ({
         id: `card-${m.item.id}`,
         label: m.item.title,
-        meta: projectName(m.item.campaign_id),
+        meta: projectName(m.item.campaign_tag_id),
         indices: m.indices,
-        run: () => void store.openTaskInProject(m.item.project_id, m.item.id),
+        run: () => void store.openTaskInProject(m.item.campaign_id, m.item.id),
       }));
     }
 
@@ -309,7 +309,7 @@
       return rankFuzzy(term, store.characters, (c) => c.name, MAX).map((m) => ({
         id: `character-${m.item.id}`,
         label: m.item.name,
-        meta: projectName(m.item.campaign_id),
+        meta: projectName(m.item.campaign_tag_id),
         indices: m.indices,
         run: () => void store.openCharacter(m.item.id),
       }));

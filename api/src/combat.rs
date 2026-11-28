@@ -64,7 +64,7 @@ pub async fn create_combat(
 
     let encounter = match payload.encounter_id {
         Some(id) => Some(
-            sqlx::query_scalar::<_, String>("SELECT title FROM tasks WHERE id = $1")
+            sqlx::query_scalar::<_, String>("SELECT title FROM cards WHERE id = $1")
                 .bind(id)
                 .fetch_optional(&state.pool)
                 .await?
@@ -99,12 +99,12 @@ pub async fn create_combat(
     let mut position = 0.0;
     let monsters =
         match payload.encounter_id {
-            Some(task_id) => sqlx::query_as::<_, (Uuid, String, i32, i32, i32, i32, i32)>(
+            Some(card_id) => sqlx::query_as::<_, (Uuid, String, i32, i32, i32, i32, i32)>(
                 "SELECT m.id, m.name, m.hp_average, m.ac, m.initiative_bonus, m.xp, em.quantity \
                  FROM encounter_monsters em JOIN monsters m ON m.id = em.monster_id \
-                 WHERE em.task_id = $1 ORDER BY em.position, lower(m.name)",
+                 WHERE em.card_id = $1 ORDER BY em.position, lower(m.name)",
             )
-            .bind(task_id)
+            .bind(card_id)
             .fetch_all(&mut *tx)
             .await?,
             None => Vec::new(),
@@ -570,7 +570,7 @@ pub async fn give_loot_to_character(
     })?;
 
     let character: Option<(String, Option<Uuid>)> =
-        sqlx::query_as("SELECT name, campaign_id FROM characters WHERE id = $1")
+        sqlx::query_as("SELECT name, campaign_tag_id FROM characters WHERE id = $1")
             .bind(payload.character_id)
             .fetch_optional(&state.pool)
             .await?;
@@ -579,12 +579,12 @@ pub async fn give_loot_to_character(
     let items = sqlx::query_as::<_, (String, i32)>(
         "SELECT COALESCE(NULLIF(json_extract(i.translation, '$.name'), ''), i.name), li.quantity \
          FROM loot_items li JOIN dnd_items i ON i.id = li.item_id \
-         WHERE li.task_id = $1 ORDER BY li.position",
+         WHERE li.card_id = $1 ORDER BY li.position",
     )
     .bind(encounter_id)
     .fetch_all(&state.pool)
     .await?;
-    let gold: i32 = sqlx::query_scalar("SELECT loot_gold FROM tasks WHERE id = $1")
+    let gold: i32 = sqlx::query_scalar("SELECT loot_gold FROM cards WHERE id = $1")
         .bind(encounter_id)
         .fetch_optional(&state.pool)
         .await?
@@ -758,8 +758,8 @@ async fn session_characters(
     if let Some(session_id) = session_id {
         let linked = sqlx::query_as::<_, CharacterRow>(
             "SELECT c.id, c.name, c.hp_current, c.hp_max, c.hp_temp, c.ac, c.shield_bonus \
-             FROM journal_links l JOIN characters c ON c.id = l.character_id \
-             WHERE l.entry_id = $1 ORDER BY l.created_at",
+             FROM note_links l JOIN characters c ON c.id = l.character_id \
+             WHERE l.note_id = $1 ORDER BY l.created_at",
         )
         .bind(session_id)
         .fetch_all(&state.pool)
@@ -785,9 +785,9 @@ async fn sync_character(
     hp_current: i32,
     hp_temp: i32,
 ) -> AppResult<()> {
-    let campaign_id: Option<Uuid> = sqlx::query_scalar(
+    let campaign_tag_id: Option<Uuid> = sqlx::query_scalar(
         "UPDATE characters SET hp_current = $2, hp_temp = $3, updated_at = CURRENT_TIMESTAMP \
-         WHERE id = $1 RETURNING campaign_id",
+         WHERE id = $1 RETURNING campaign_tag_id",
     )
     .bind(character_id)
     .bind(hp_current)
@@ -795,11 +795,11 @@ async fn sync_character(
     .fetch_optional(&state.pool)
     .await?;
 
-    if let Some(campaign_id) = campaign_id {
+    if let Some(campaign_tag_id) = campaign_tag_id {
         state.publish(ChangeEvent::new(
             Entity::Character,
             Action::Updated,
-            Some(campaign_id),
+            Some(campaign_tag_id),
             character_id,
         ));
     }

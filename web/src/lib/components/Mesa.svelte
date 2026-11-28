@@ -104,7 +104,7 @@
   /** Cards da aba, já filtrados pela campanha escolhida no filtro. */
   const allCards = $derived(
     (cardTab ? store.mesaCards(cardTab) : []).filter(
-      (card) => !store.selectedCampaignId || card.campaign_id === store.selectedCampaignId,
+      (card) => !store.selectedCampaignId || card.campaign_tag_id === store.selectedCampaignId,
     ),
   );
   /** Na aba NPCs os filtros olham a ficha; sem ficha, o card fica fora do filtro. */
@@ -145,7 +145,7 @@
   const sessionsInScope = $derived(
     sessions.filter(
       (session) =>
-        (!store.selectedCampaignId || session.project_id === store.selectedCampaignId) &&
+        (!store.selectedCampaignId || session.campaign_id === store.selectedCampaignId) &&
         (archiveFilter === 'all' || session.archived === (archiveFilter === 'archived')),
     ),
   );
@@ -211,7 +211,7 @@
     const map = new Map<string, { active: number; archived: number }>();
     for (const session of sessions) {
       if (!session.entry_date) continue;
-      if (store.selectedCampaignId && session.project_id !== store.selectedCampaignId) continue;
+      if (store.selectedCampaignId && session.campaign_id !== store.selectedCampaignId) continue;
       if (!session.entry_date.startsWith(month)) continue;
       const entry = map.get(session.entry_date) ?? { active: 0, archived: 0 };
       if (session.archived) entry.archived += 1;
@@ -327,7 +327,7 @@
     const created = await store.createTask({
       title,
       section_id: section.id,
-      campaign_id: store.selectedCampaignId,
+      campaign_tag_id: store.selectedCampaignId,
     });
     saving = false;
     cardTitle = '';

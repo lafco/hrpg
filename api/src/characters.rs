@@ -27,7 +27,7 @@ pub async fn list_characters(State(state): State<AppState>) -> AppResult<Json<Ve
     Ok(Json(characters))
 }
 
-/// Cria uma ficha na Mesa. `campaign_id` é a etiqueta opcional de campanha.
+/// Cria uma ficha na Mesa. `campaign_tag_id` é a etiqueta opcional de campanha.
 /// Sem `position`, vai para o fim.
 pub async fn create_character(
     State(state): State<AppState>,
@@ -42,9 +42,9 @@ pub async fn create_character(
 
     let position = sqlx::query_scalar::<_, f64>(
         "SELECT CAST(COALESCE(MAX(position), 0) AS REAL) + 1 FROM characters \
-         WHERE campaign_id IS NOT DISTINCT FROM $1 AND NOT archived",
+         WHERE campaign_tag_id IS NOT DISTINCT FROM $1 AND NOT archived",
     )
-    .bind(payload.campaign_id)
+    .bind(payload.campaign_tag_id)
     .fetch_one(&state.pool)
     .await?;
 
@@ -53,7 +53,7 @@ pub async fn create_character(
     // O SQLite não tem `unaccent`: o casamento é por caixa e espaço, então
     // "Bárbaro" e "Barbaro" deixam de casar.
     let character = sqlx::query_as::<_, Character>(
-        "INSERT INTO characters (id, campaign_id, name, class, level, class_id, position) \
+        "INSERT INTO characters (id, campaign_tag_id, name, class, level, class_id, position) \
          VALUES ( \
              $1, $2, $3, $4, $5, \
              ( \
@@ -68,7 +68,7 @@ pub async fn create_character(
          ) RETURNING *",
     )
     .bind(Uuid::new_v4())
-    .bind(payload.campaign_id)
+    .bind(payload.campaign_tag_id)
     .bind(name)
     .bind(payload.class.unwrap_or_default().trim())
     .bind(level)
@@ -79,7 +79,7 @@ pub async fn create_character(
     state.publish(ChangeEvent::new(
         Entity::Character,
         Action::Created,
-        character.campaign_id,
+        character.campaign_tag_id,
         character.id,
     ));
 
@@ -285,7 +285,7 @@ pub async fn update_character(
     state.publish(ChangeEvent::new(
         Entity::Character,
         Action::Updated,
-        character.campaign_id,
+        character.campaign_tag_id,
         character.id,
     ));
 
@@ -297,8 +297,8 @@ pub async fn delete_character(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
 ) -> AppResult<StatusCode> {
-    let campaign_id = sqlx::query_scalar::<_, Option<Uuid>>(
-        "DELETE FROM characters WHERE id = $1 RETURNING campaign_id",
+    let campaign_tag_id = sqlx::query_scalar::<_, Option<Uuid>>(
+        "DELETE FROM characters WHERE id = $1 RETURNING campaign_tag_id",
     )
     .bind(id)
     .fetch_optional(&state.pool)
@@ -308,7 +308,7 @@ pub async fn delete_character(
     state.publish(ChangeEvent::new(
         Entity::Character,
         Action::Deleted,
-        campaign_id,
+        campaign_tag_id,
         id,
     ));
 
@@ -655,11 +655,11 @@ pub async fn reconcile_entries(
     tx.commit().await?;
 
     let entries = fetch_entries(&state, character_id).await?;
-    if let Ok(campaign_id) = character_campaign(&state, character_id).await {
+    if let Ok(campaign_tag_id) = character_campaign(&state, character_id).await {
         state.publish(ChangeEvent::new(
             Entity::CharacterEntry,
             Action::Updated,
-            campaign_id,
+            campaign_tag_id,
             character_id,
         ));
     }
@@ -810,11 +810,11 @@ pub async fn delete_entry(
     .await?
     .ok_or(AppError::NotFound)?;
 
-    let campaign_id = character_campaign(&state, character_id).await?;
+    let campaign_tag_id = character_campaign(&state, character_id).await?;
     state.publish(ChangeEvent::new(
         Entity::CharacterEntry,
         Action::Deleted,
-        campaign_id,
+        campaign_tag_id,
         id,
     ));
 
@@ -823,18 +823,18 @@ pub async fn delete_entry(
 
 /// Publica a mudança do bloco com a campanha da ficha, para a Mesa recarregar.
 async fn publish_entry(state: &AppState, entry: &CharacterEntry, action: Action) {
-    if let Ok(campaign_id) = character_campaign(state, entry.character_id).await {
+    if let Ok(campaign_tag_id) = character_campaign(state, entry.character_id).await {
         state.publish(ChangeEvent::new(
             Entity::CharacterEntry,
             action,
-            campaign_id,
+            campaign_tag_id,
             entry.id,
         ));
     }
 }
 
 async fn character_campaign(state: &AppState, character_id: Uuid) -> AppResult<Option<Uuid>> {
-    sqlx::query_scalar::<_, Option<Uuid>>("SELECT campaign_id FROM characters WHERE id = $1")
+    sqlx::query_scalar::<_, Option<Uuid>>("SELECT campaign_tag_id FROM characters WHERE id = $1")
         .bind(character_id)
         .fetch_optional(&state.pool)
         .await?

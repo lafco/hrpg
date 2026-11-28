@@ -2,14 +2,14 @@
   import { store } from '@hrpg/core/store.svelte.js';
   import { rankFuzzy } from '@hrpg/core/fuzzy.js';
   import { autofocus } from '@hrpg/core/actions';
-  import type { JournalEntry } from '@hrpg/core/types';
+  import type { Note } from '@hrpg/core/types';
 
   let {
     session,
     onclose,
     onpick,
   }: {
-    session: JournalEntry;
+    session: Note;
     onclose: () => void;
     /** Insere o embutido no texto da sessão e cria o vínculo. */
     onpick: (kind: 'card' | 'ficha', id: string, label: string) => void;
@@ -24,7 +24,7 @@
 
   const campaign = $derived(store.mesaCampaign);
   const links = $derived(store.linksOfEntry(session.id));
-  const linkedTasks = $derived(new Set(links.map((link) => link.task_id).filter(Boolean)));
+  const linkedTasks = $derived(new Set(links.map((link) => link.card_id).filter(Boolean)));
   const linkedCharacters = $derived(
     new Set(links.map((link) => link.character_id).filter(Boolean)),
   );
@@ -36,14 +36,14 @@
     const journalId = store.journalProject?.id;
     const cards = store.visibleNoteTasks
       // O diário não é acervo de sessão: os cards do container Notas ficam fora.
-      .filter((task) => task.project_id !== journalId)
+      .filter((task) => task.campaign_id !== journalId)
       .filter((task) => !linkedTasks.has(task.id))
       .map((task) => ({
         kind: 'card' as const,
         id: task.id,
         label: task.title,
         meta:
-          store.sectionsOf(task.project_id).find((section) => section.id === task.section_id)
+          store.sectionsOf(task.campaign_id).find((section) => section.id === task.section_id)
             ?.name ?? 'sem seção',
       }));
     const characters = store.mesaCharacters

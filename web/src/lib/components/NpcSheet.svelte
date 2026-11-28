@@ -21,10 +21,10 @@
   const STATUSES = NPC_STATUSES;
 
   /** Ficha vazia: o card abre antes de existir linha em `npc_sheets`. */
-  function emptySheet(taskId: string): NpcSheet {
+  function emptySheet(cardId: string): NpcSheet {
     return {
       id: '',
-      task_id: taskId,
+      card_id: cardId,
       alias: '',
       portrait_url: '',
       color: '',
@@ -153,7 +153,7 @@
    * card: o local sai das colunas "Locais" e "Regiões" e a facção, da coluna
    * Misc (onde elas moram). NPC sem campanha não tem de onde escolher.
    */
-  const campaignId = $derived(task?.campaign_id ?? '');
+  const campaignId = $derived(task?.campaign_tag_id ?? '');
   const placeOptions = $derived(
     campaignId
       ? store.placeCardsOfProject(campaignId).map((card) => ({ id: card.id, label: card.title }))
@@ -167,10 +167,10 @@
       : [],
   );
   const linkedPlace = $derived(
-    draft.place_id ? (store.tasks.find((item) => item.id === draft.place_id) ?? null) : null,
+    draft.place_id ? (store.cards.find((item) => item.id === draft.place_id) ?? null) : null,
   );
   const linkedFaction = $derived(
-    draft.faction_id ? (store.tasks.find((item) => item.id === draft.faction_id) ?? null) : null,
+    draft.faction_id ? (store.cards.find((item) => item.id === draft.faction_id) ?? null) : null,
   );
 
   function setPlace(id: string) {
@@ -321,15 +321,15 @@
    */
   async function restoreSpells(): Promise<void> {
     if (!task) return;
-    const taskId = task.id;
+    const cardId = task.id;
     const key = (link: { spell_id: string; usage: string }) => `${link.spell_id}:${link.usage}`;
     const before = new Set(spellSnapshot.map(key));
     for (const link of [...store.npcSpells]) {
-      if (!before.has(key(link))) await store.removeNpcSpell(taskId, link.id);
+      if (!before.has(key(link))) await store.removeNpcSpell(cardId, link.id);
     }
     for (const snapshot of spellSnapshot) {
       if (!store.npcSpells.some((link) => key(link) === key(snapshot))) {
-        await store.addNpcSpell(taskId, snapshot.spell_id, snapshot.usage);
+        await store.addNpcSpell(cardId, snapshot.spell_id, snapshot.usage);
       }
     }
   }
@@ -370,7 +370,7 @@
     if (!task || value === task.section_id) return;
     const id = task.id;
     await store.updateTask(id, { section_id: value });
-    const moved = store.tasks.find((item) => item.id === id);
+    const moved = store.cards.find((item) => item.id === id);
     if (moved && !store.isNpcCard(moved)) close();
   }
 

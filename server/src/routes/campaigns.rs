@@ -2,8 +2,7 @@ use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::Json;
 use hrpg_shared::{
-    is_valid_project_profile, Action, ChangeEvent, CreateProject, Entity, Project, UpdateProject,
-    DEFAULT_PROJECT_PROFILE,
+    Action, ChangeEvent, CreateCampaign, Entity, Campaign, UpdateCampaign,
 };
 use sqlx::{Sqlite, QueryBuilder};
 use uuid::Uuid;
@@ -17,22 +16,22 @@ const PROJECT_COLORS: [&str; 8] = [
 ];
 
 /// Lista os projetos ativos, ordenados por `position`.
-pub async fn list_projects(State(state): State<AppState>) -> AppResult<Json<Vec<Project>>> {
-    let projects = sqlx::query_as::<_, Project>(
-        "SELECT id, name, description, color, position, archived, is_journal, is_mesa, profile, show_catalogs, created_at, updated_at \
-         FROM projects WHERE archived = false ORDER BY position, created_at",
+pub async fn list_projects(State(state): State<AppState>) -> AppResult<Json<Vec<Campaign>>> {
+    let campaigns = sqlx::query_as::<_, Campaign>(
+        "SELECT id, name, description, color, position, archived, is_notes, is_mesa, show_catalogs, created_at, updated_at \
+         FROM campaigns WHERE archived = false ORDER BY position, created_at",
     )
     .fetch_all(&state.pool)
     .await?;
 
-    Ok(Json(projects))
+    Ok(Json(campaigns))
 }
 
 /// Cria um projeto. Sem `position`, vai para o fim da lista.
 pub async fn create_project(
     State(state): State<AppState>,
-    Json(payload): Json<CreateProject>,
-) -> AppResult<(StatusCode, Json<Project>)> {
+    Json(payload): Json<CreateCampaign>,
+) -> AppResult<(StatusCode, Json<Campaign>)> {
     let name = payload.name.trim();
     if name.is_empty() {
         return Err(AppError::BadRequest("nome é obrigatório".into()));
@@ -48,35 +47,27 @@ pub async fn create_project(
         None => default_color(&state).await?,
     };
 
-    let profile = match payload.profile {
-        Some(profile) if is_valid_project_profile(&profile) => profile,
-        Some(_) => return Err(AppError::BadRequest("perfil inválido".into())),
-        None => DEFAULT_PROJECT_PROFILE.to_string(),
-    };
-
-    let is_dnd = profile == "dnd";
-
-    let project = sqlx::query_as::<_, Project>(
-        "INSERT INTO projects (id, name, description, color, position, profile) \
-         VALUES ($1, $2, $3, $4, $5, $6) \
-         RETURNING id, name, description, color, position, archived, is_journal, is_mesa, profile, show_catalogs, created_at, updated_at",
+    let project = sqlx::query_as::<_, Campaign>(
+        "INSERT INTO campaigns (id, name, description, color, position) \
+         VALUES ($1, $2, $3, $4, $5) \
+         RETURNING id, name, description, color, position, archived, is_notes, is_mesa, show_catalogs, created_at, updated_at",
     )
     .bind(Uuid::new_v4())
     .bind(name)
     .bind(payload.description.unwrap_or_default())
     .bind(color)
     .bind(position)
-    .bind(profile)
     .fetch_one(&state.pool)
     .await?;
 
     // Campanha nova já nasce com as colunas do acervo do livro (Background,
     // Classes, Locais…). NPCs, Encontros e equipamento não estão na lista: os
     // dois primeiros vivem no projeto da Mesa e o item é do catálogo.
-    if is_dnd {
+    // Toda campanha nova nasce com as colunas do acervo do livro.
+    {
         for (position, name) in hrpg_shared::DND_SECTION_NAMES.iter().enumerate() {
             sqlx::query(
-                "INSERT INTO sections (id, project_id, name, position) VALUES ($1, $2, $3, $4)",
+                "INSERT INTO sections (id, campaign_id, name, position) VALUES ($1, $2, $3, $4)",
             )
             .bind(Uuid::new_v4())
             .bind(project.id)
@@ -88,7 +79,7 @@ pub async fn create_project(
     }
 
     state.publish(ChangeEvent::new(
-        Entity::Project,
+        Entity::Campaign,
         Action::Created,
         Some(project.id),
         project.id,
@@ -101,10 +92,10 @@ pub async fn create_project(
 pub async fn get_project(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
-) -> AppResult<Json<Project>> {
-    let project = sqlx::query_as::<_, Project>(
-        "SELECT id, name, description, color, position, archived, is_journal, is_mesa, profile, show_catalogs, created_at, updated_at \
-         FROM projects WHERE id = $1",
+) -> AppResult<Json<Campaign>> {
+    let project = sqlx::query_as::<_, Campaign>(
+        "SELECT id, name, description, color, position, archived, is_notes, is_mesa, show_catalogs, created_at, updated_at \
+         FROM campaigns WHERE id = $1",
     )
     .bind(id)
     .fetch_optional(&state.pool)
@@ -118,9 +109,9 @@ pub async fn get_project(
 pub async fn update_project(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
-    Json(payload): Json<UpdateProject>,
-) -> AppResult<Json<Project>> {
-    let mut qb = QueryBuilder::<Sqlite>::new("UPDATE projects SET updated_at = CURRENT_TIMESTAMP");
+    Json(payload): Json<UpdateCampaign>,
+) -> AppResult<Json<Campaign>> {
+    let mut qb = QueryBuilder::<Sqlite>::new("UPDATE campaigns SET updated_at = CURRENT_TIMESTAMP");
 
     if let Some(name) = payload.name {
         let name = name.trim().to_string();
@@ -141,27 +132,21 @@ pub async fn update_project(
     if let Some(position) = payload.position {
         qb.push(", position = ").push_bind(position);
     }
-    if let Some(profile) = payload.profile {
-        if !is_valid_project_profile(&profile) {
-            return Err(AppError::BadRequest("perfil inválido".into()));
-        }
-        qb.push(", profile = ").push_bind(profile);
-    }
     if let Some(show_catalogs) = payload.show_catalogs {
         qb.push(", show_catalogs = ").push_bind(show_catalogs);
     }
 
     qb.push(" WHERE id = ").push_bind(id);
-    qb.push(" RETURNING id, name, description, color, position, archived, is_journal, is_mesa, profile, show_catalogs, created_at, updated_at");
+    qb.push(" RETURNING id, name, description, color, position, archived, is_notes, is_mesa, show_catalogs, created_at, updated_at");
 
     let project = qb
-        .build_query_as::<Project>()
+        .build_query_as::<Campaign>()
         .fetch_optional(&state.pool)
         .await?
         .ok_or(AppError::NotFound)?;
 
     state.publish(ChangeEvent::new(
-        Entity::Project,
+        Entity::Campaign,
         Action::Updated,
         Some(project.id),
         project.id,
@@ -176,7 +161,7 @@ pub async fn delete_project(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
 ) -> AppResult<StatusCode> {
-    let is_mesa = sqlx::query_scalar::<_, bool>("SELECT is_mesa FROM projects WHERE id = $1")
+    let is_mesa = sqlx::query_scalar::<_, bool>("SELECT is_mesa FROM campaigns WHERE id = $1")
         .bind(id)
         .fetch_optional(&state.pool)
         .await?
@@ -187,7 +172,7 @@ pub async fn delete_project(
         ));
     }
 
-    let result = sqlx::query("DELETE FROM projects WHERE id = $1")
+    let result = sqlx::query("DELETE FROM campaigns WHERE id = $1")
         .bind(id)
         .execute(&state.pool)
         .await?;
@@ -197,7 +182,7 @@ pub async fn delete_project(
     }
 
     state.publish(ChangeEvent::new(
-        Entity::Project,
+        Entity::Campaign,
         Action::Deleted,
         Some(id),
         id,
@@ -207,7 +192,7 @@ pub async fn delete_project(
 }
 
 async fn next_position(state: &AppState) -> AppResult<f64> {
-    let next = sqlx::query_scalar::<_, f64>("SELECT CAST(COALESCE(MAX(position), 0) AS REAL) + 1 FROM projects")
+    let next = sqlx::query_scalar::<_, f64>("SELECT CAST(COALESCE(MAX(position), 0) AS REAL) + 1 FROM campaigns")
         .fetch_one(&state.pool)
         .await?;
     Ok(next)
@@ -215,7 +200,7 @@ async fn next_position(state: &AppState) -> AppResult<f64> {
 
 /// Cor padrão para um novo projeto, escolhida em rodízio pela paleta.
 async fn default_color(state: &AppState) -> AppResult<String> {
-    let count = sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM projects")
+    let count = sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM campaigns")
         .fetch_one(&state.pool)
         .await?;
     Ok(PROJECT_COLORS[(count as usize) % PROJECT_COLORS.len()].to_string())

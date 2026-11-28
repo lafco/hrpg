@@ -18,7 +18,7 @@ pub struct NpcFilter {
     /// Campanha cujas fichas serão listadas (etiqueta do card). Sem ele, lista
     /// as fichas de todas as campanhas.
     #[serde(default)]
-    pub project_id: Option<Uuid>,
+    pub campaign_tag_id: Option<Uuid>,
 }
 
 /// Lista as fichas de NPC da Mesa (opcionalmente de uma campanha), na ordem
@@ -31,14 +31,14 @@ pub async fn list_sheets(
         "SELECT n.*, m.name AS monster_name, m.cr AS monster_cr, \
                 local.title AS place_title, faccao.title AS faction_title \
          FROM npc_sheets n \
-         JOIN tasks t ON t.id = n.task_id \
+         JOIN cards t ON t.id = n.card_id \
          LEFT JOIN monsters m ON m.id = n.monster_id \
-         LEFT JOIN tasks local ON local.id = n.place_id \
-         LEFT JOIN tasks faccao ON faccao.id = n.faction_id \
+         LEFT JOIN cards local ON local.id = n.place_id \
+         LEFT JOIN cards faccao ON faccao.id = n.faction_id \
          WHERE true",
     );
-    if let Some(project_id) = filter.project_id {
-        qb.push(" AND t.campaign_id = ").push_bind(project_id);
+    if let Some(campaign_tag_id) = filter.campaign_tag_id {
+        qb.push(" AND t.campaign_tag_id = ").push_bind(campaign_tag_id);
     }
     qb.push(" ORDER BY t.completed, t.position, t.created_at");
 
@@ -53,10 +53,10 @@ pub async fn list_sheets(
 /// Busca a ficha de um card. `404` enquanto o card não tem ficha.
 pub async fn get_sheet(
     State(state): State<AppState>,
-    Path(task_id): Path<Uuid>,
+    Path(card_id): Path<Uuid>,
 ) -> AppResult<Json<NpcSheet>> {
-    hrpg_core::project_of_task(&state.pool, task_id).await?;
-    Ok(Json(fetch_sheet(&state, task_id).await?))
+    hrpg_core::project_of_task(&state.pool, card_id).await?;
+    Ok(Json(fetch_sheet(&state, card_id).await?))
 }
 
 /// Cria ou atualiza a ficha do card (uma por card).
@@ -65,17 +65,17 @@ pub async fn get_sheet(
 /// não cria registro. Campos ausentes são mantidos.
 pub async fn upsert_sheet(
     State(state): State<AppState>,
-    Path(task_id): Path<Uuid>,
+    Path(card_id): Path<Uuid>,
     Json(payload): Json<UpdateNpcSheet>,
 ) -> AppResult<Json<NpcSheet>> {
-    let project_id = hrpg_core::project_of_task(&state.pool, task_id).await?;
+    let campaign_id = hrpg_core::project_of_task(&state.pool, card_id).await?;
 
     let created = sqlx::query(
-        "INSERT INTO npc_sheets (id, task_id) VALUES ($1, $2) \
-         ON CONFLICT (task_id) DO NOTHING",
+        "INSERT INTO npc_sheets (id, card_id) VALUES ($1, $2) \
+         ON CONFLICT (card_id) DO NOTHING",
     )
     .bind(Uuid::new_v4())
-    .bind(task_id)
+    .bind(card_id)
     .execute(&state.pool)
     .await?
     .rows_affected()
@@ -99,13 +99,13 @@ pub async fn upsert_sheet(
     }
     if let Some(value) = payload.faction_id {
         if let Some(card_id) = value {
-            ensure_card_in_project(&state, project_id, card_id).await?;
+            ensure_card_in_project(&state, campaign_id, card_id).await?;
         }
         qb.push(", faction_id = ").push_bind(value);
     }
     if let Some(value) = payload.place_id {
         if let Some(card_id) = value {
-            ensure_card_in_project(&state, project_id, card_id).await?;
+            ensure_card_in_project(&state, campaign_id, card_id).await?;
         }
         qb.push(", place_id = ").push_bind(value);
     }
@@ -177,10 +177,10 @@ pub async fn upsert_sheet(
         qb.push(", class_level = ").push_bind(class_level);
     }
 
-    qb.push(" WHERE task_id = ").push_bind(task_id);
+    qb.push(" WHERE card_id = ").push_bind(card_id);
     qb.build().execute(&state.pool).await?;
 
-    let sheet = fetch_sheet(&state, task_id).await?;
+    let sheet = fetch_sheet(&state, card_id).await?;
 
     state.publish(ChangeEvent::new(
         Entity::NpcSheet,
@@ -189,8 +189,8 @@ pub async fn upsert_sheet(
         } else {
             Action::Updated
         },
-        Some(project_id),
-        task_id,
+        Some(campaign_id),
+        card_id,
     ));
 
     Ok(Json(sheet))
@@ -213,33 +213,33 @@ async fn ensure_exists(state: &AppState, table: &str, id: Uuid) -> AppResult<()>
 /// `404` se o card do vínculo não existe; `400` se é de outra campanha.
 async fn ensure_card_in_project(
     state: &AppState,
-    project_id: Uuid,
-    task_id: Uuid,
+    campaign_tag_id: Uuid,
+    card_id: Uuid,
 ) -> AppResult<()> {
-    let found: Option<Uuid> = sqlx::query_scalar("SELECT project_id FROM tasks WHERE id = $1")
-        .bind(task_id)
+    let found: Option<Uuid> = sqlx::query_scalar("SELECT campaign_tag_id FROM cards WHERE id = $1")
+        .bind(card_id)
         .fetch_optional(&state.pool)
         .await?;
     match found {
         None => Err(AppError::NotFound),
-        Some(owner) if owner != project_id => Err(AppError::BadRequest(
+        Some(owner) if owner != campaign_tag_id => Err(AppError::BadRequest(
             "o card do vínculo é de outra campanha".into(),
         )),
         Some(_) => Ok(()),
     }
 }
 
-async fn fetch_sheet(state: &AppState, task_id: Uuid) -> AppResult<NpcSheet> {
+async fn fetch_sheet(state: &AppState, card_id: Uuid) -> AppResult<NpcSheet> {
     sqlx::query_as::<_, NpcSheet>(
         "SELECT n.*, m.name AS monster_name, m.cr AS monster_cr, \
                 local.title AS place_title, faccao.title AS faction_title \
          FROM npc_sheets n \
          LEFT JOIN monsters m ON m.id = n.monster_id \
-         LEFT JOIN tasks local ON local.id = n.place_id \
-         LEFT JOIN tasks faccao ON faccao.id = n.faction_id \
-         WHERE n.task_id = $1",
+         LEFT JOIN cards local ON local.id = n.place_id \
+         LEFT JOIN cards faccao ON faccao.id = n.faction_id \
+         WHERE n.card_id = $1",
     )
-        .bind(task_id)
+        .bind(card_id)
         .fetch_optional(&state.pool)
         .await?
         .ok_or(AppError::NotFound)
@@ -259,9 +259,9 @@ const SPELL_FROM: &str = "FROM npc_sheet_spells ns JOIN spells s ON s.id = ns.sp
 /// Magias que o NPC conhece, na ordem da ficha.
 pub async fn list_npc_spells(
     State(state): State<AppState>,
-    Path(task_id): Path<Uuid>,
+    Path(card_id): Path<Uuid>,
 ) -> AppResult<Json<Vec<NpcSpell>>> {
-    let sheet = fetch_sheet(&state, task_id).await?;
+    let sheet = fetch_sheet(&state, card_id).await?;
 
     let query = format!(
         "SELECT {SPELL_COLUMNS} {SPELL_FROM} WHERE ns.npc_sheet_id = $1 \
@@ -279,20 +279,20 @@ pub async fn list_npc_spells(
 /// existir — acrescentar uma magia já é o primeiro salvamento do NPC.
 pub async fn add_npc_spell(
     State(state): State<AppState>,
-    Path(task_id): Path<Uuid>,
+    Path(card_id): Path<Uuid>,
     Json(payload): Json<AddNpcSpell>,
 ) -> AppResult<(StatusCode, Json<NpcSpell>)> {
-    let project_id = hrpg_core::project_of_task(&state.pool, task_id).await?;
+    let campaign_id = hrpg_core::project_of_task(&state.pool, card_id).await?;
 
     ensure_exists(&state, "spells", payload.spell_id).await?;
 
     let sheet_id: Uuid = sqlx::query_scalar(
-        "INSERT INTO npc_sheets (id, task_id) VALUES ($1, $2) \
-         ON CONFLICT (task_id) DO UPDATE SET updated_at = CURRENT_TIMESTAMP \
+        "INSERT INTO npc_sheets (id, card_id) VALUES ($1, $2) \
+         ON CONFLICT (card_id) DO UPDATE SET updated_at = CURRENT_TIMESTAMP \
          RETURNING id",
     )
     .bind(Uuid::new_v4())
-    .bind(task_id)
+    .bind(card_id)
     .fetch_one(&state.pool)
     .await?;
 
@@ -316,8 +316,8 @@ pub async fn add_npc_spell(
     state.publish(ChangeEvent::new(
         Entity::NpcSheet,
         Action::Updated,
-        Some(project_id),
-        task_id,
+        Some(campaign_id),
+        card_id,
     ));
     Ok((StatusCode::CREATED, Json(row)))
 }
@@ -328,7 +328,7 @@ pub async fn update_npc_spell(
     Path(id): Path<Uuid>,
     Json(payload): Json<UpdateNpcSpell>,
 ) -> AppResult<Json<NpcSpell>> {
-    let task_id = task_of_npc_spell(&state, id).await?;
+    let card_id = task_of_npc_spell(&state, id).await?;
 
     let mut qb =
         sqlx::QueryBuilder::<Sqlite>::new("UPDATE npc_sheet_spells SET updated_at = CURRENT_TIMESTAMP");
@@ -345,13 +345,13 @@ pub async fn update_npc_spell(
     qb.push(" WHERE id = ").push_bind(id);
     qb.build().execute(&state.pool).await?;
 
-    let project_id = hrpg_core::project_of_task(&state.pool, task_id).await?;
+    let campaign_id = hrpg_core::project_of_task(&state.pool, card_id).await?;
     let row = fetch_spell(&state, id).await?;
     state.publish(ChangeEvent::new(
         Entity::NpcSheet,
         Action::Updated,
-        Some(project_id),
-        task_id,
+        Some(campaign_id),
+        card_id,
     ));
     Ok(Json(row))
 }
@@ -360,18 +360,18 @@ pub async fn delete_npc_spell(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
 ) -> AppResult<StatusCode> {
-    let task_id = task_of_npc_spell(&state, id).await?;
+    let card_id = task_of_npc_spell(&state, id).await?;
     sqlx::query("DELETE FROM npc_sheet_spells WHERE id = $1")
         .bind(id)
         .execute(&state.pool)
         .await?;
 
-    let project_id = hrpg_core::project_of_task(&state.pool, task_id).await?;
+    let campaign_id = hrpg_core::project_of_task(&state.pool, card_id).await?;
     state.publish(ChangeEvent::new(
         Entity::NpcSheet,
         Action::Updated,
-        Some(project_id),
-        task_id,
+        Some(campaign_id),
+        card_id,
     ));
     Ok(StatusCode::NO_CONTENT)
 }
@@ -379,7 +379,7 @@ pub async fn delete_npc_spell(
 /// Card dono do vínculo, para publicar o evento certo.
 async fn task_of_npc_spell(state: &AppState, id: Uuid) -> AppResult<Uuid> {
     sqlx::query_scalar::<_, Uuid>(
-        "SELECT n.task_id FROM npc_sheet_spells ns \
+        "SELECT n.card_id FROM npc_sheet_spells ns \
          JOIN npc_sheets n ON n.id = ns.npc_sheet_id \
          WHERE ns.id = $1",
     )

@@ -20,12 +20,12 @@
   let dragOver = $state(false);
 
   const sectionId = $derived(section?.id ?? null);
-  const tasks = $derived(done ? store.tasksInDone() : store.tasksInSection(sectionId));
+  const cards = $derived(done ? store.tasksInDone() : store.tasksInSection(sectionId));
   const label = $derived(done ? 'Done' : (section?.name ?? 'Inbox'));
 
   /** Campanha da coluna, para saber se ela mostra o catálogo do livro. */
   const project = $derived(
-    section ? store.projects.find((item) => item.id === section.project_id) : null,
+    section ? store.campaigns.find((item) => item.id === section.campaign_id) : null,
   );
 
   /**
@@ -95,11 +95,11 @@
   function onDrop(event: DragEvent) {
     event.preventDefault();
     dragOver = false;
-    const taskId = event.dataTransfer?.getData('text/plain');
-    if (taskId) {
+    const cardId = event.dataTransfer?.getData('text/plain');
+    if (cardId) {
       // Soltar no fundo da coluna Done conclui o card; nas demais, vai para o fim.
-      if (done) store.moveTaskToDone(taskId, null);
-      else store.moveTaskBefore(taskId, sectionId, null);
+      if (done) store.moveTaskToDone(cardId, null);
+      else store.moveTaskBefore(cardId, sectionId, null);
     }
   }
 
@@ -153,7 +153,7 @@
   ondrop={onDrop}
 >
   <header class="column-header">
-    <span class="count">{tasks.length + catalogCount}</span>
+    <span class="count">{cards.length + catalogCount}</span>
     {#if done}
       <span class="name static">Done</span>
     {:else if section && store.sectionsEditable}
@@ -217,7 +217,7 @@
         {/each}
       {/if}
     {/if}
-    {#each tasks as task (task.id)}
+    {#each cards as task (task.id)}
       <TaskCard {task} doneTarget={done} />
     {/each}
   </div>

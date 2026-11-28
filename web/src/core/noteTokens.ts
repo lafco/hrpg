@@ -75,7 +75,7 @@ export function noteToken(kind: NoteTargetKind, id: string, label: string): stri
 
 /** Corpo do vínculo que o servidor entende (exatamente um dos nove). */
 export function linkBodyFromTarget(kind: NoteTargetKind, id: string): CreateJournalLink {
-  if (kind === 'card') return { task_id: id };
+  if (kind === 'card') return { card_id: id };
   if (kind === 'ficha') return { character_id: id };
   if (kind === 'monstro') return { monster_id: id };
   if (kind === 'magia') return { spell_id: id };
@@ -88,7 +88,7 @@ export function linkBodyFromTarget(kind: NoteTargetKind, id: string): CreateJour
 
 /** Tipo do alvo de um vínculo existente. */
 export function linkKind(link: JournalLink): NoteTargetKind | null {
-  if (link.task_id) return 'card';
+  if (link.card_id) return 'card';
   if (link.character_id) return 'ficha';
   if (link.monster_id) return 'monstro';
   if (link.spell_id) return 'magia';
@@ -103,7 +103,7 @@ export function linkKind(link: JournalLink): NoteTargetKind | null {
 /** Id do alvo de um vínculo existente. */
 export function linkTargetId(link: JournalLink): string {
   return (
-    link.task_id ??
+    link.card_id ??
     link.character_id ??
     link.monster_id ??
     link.spell_id ??

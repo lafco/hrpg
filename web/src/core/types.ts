@@ -1,9 +1,9 @@
 // Espelha os DTOs de `crates/shared/src/lib.rs`.
 
 /** Perfil dono do projeto; `shared` aparece nos perfis pessoais. */
-export type ProjectProfile = 'me' | 'her' | 'shared' | 'dnd';
+export type CampaignProfile = 'me' | 'her' | 'shared' | 'dnd';
 
-export interface Project {
+export interface Campaign {
   id: string;
   name: string;
   description: string;
@@ -12,14 +12,14 @@ export interface Project {
   position: number;
   archived: boolean;
   /** Projeto especial que guarda os cards das anotações ("Notas"). */
-  is_journal: boolean;
+  is_notes: boolean;
   /** Projeto interno da Mesa: guarda NPCs e encontros, fora do board. */
   is_mesa: boolean;
   /**
    * Perfil dono do projeto; `shared` aparece nos perfis pessoais e `dnd` é o
    * espaço de trabalho das campanhas de RPG.
    */
-  profile: ProjectProfile;
+  profile: CampaignProfile;
   /**
    * Mostra o catálogo do livro nas colunas do board (perfil `dnd`).
    * Desligado em campanha com acervo próprio, como o Ghost of Saltmarsh.
@@ -31,19 +31,19 @@ export interface Project {
 
 export interface Section {
   id: string;
-  project_id: string;
+  campaign_id: string;
   name: string;
   position: number;
   created_at: string;
   updated_at: string;
 }
 
-export interface Task {
+export interface Card {
   id: string;
   /** Projeto onde o card vive (na Mesa, o projeto interno). */
-  project_id: string;
+  campaign_id: string;
   /** Campanha do card: etiqueta de filtro, não vínculo ao projeto. */
-  campaign_id: string | null;
+  campaign_tag_id: string | null;
   section_id: string | null;
   title: string;
   notes: string;
@@ -83,23 +83,23 @@ export interface Task {
   updated_at: string;
 }
 
-export interface CreateProject {
+export interface CreateCampaign {
   name: string;
   description?: string;
   color?: string;
   position?: number;
   /** Perfil dono; quando omitido, o servidor usa `me`. */
-  profile?: ProjectProfile;
+  profile?: CampaignProfile;
 }
 
-export interface UpdateProject {
+export interface UpdateCampaign {
   name?: string;
   description?: string;
   color?: string;
   archived?: boolean;
   position?: number;
   /** Move o projeto entre os perfis (`me`/`her`) ou o compartilha (`shared`). */
-  profile?: ProjectProfile;
+  profile?: CampaignProfile;
   /** Liga/desliga o catálogo do livro nas colunas do board. */
   show_catalogs?: boolean;
 }
@@ -114,11 +114,11 @@ export interface UpdateSection {
   position?: number;
 }
 
-export interface CreateTask {
+export interface CreateCard {
   title: string;
   notes?: string;
   /** Campanha do card (etiqueta de filtro). */
-  campaign_id?: string | null;
+  campaign_tag_id?: string | null;
   section_id?: string | null;
   due_date?: string | null;
   recurrence_freq?: string | null;
@@ -139,7 +139,7 @@ export interface CreateTask {
 }
 
 /** Campos ausentes são mantidos; `null` limpa um campo nulável. */
-export interface UpdateTask {
+export interface UpdateCard {
   title?: string;
   notes?: string;
   completed?: boolean;
@@ -151,7 +151,7 @@ export interface UpdateTask {
   /** Monstros no combate (encontros da campanha). */
   monster_count?: number;
   /** Campanha do card; `null` tira a etiqueta. */
-  campaign_id?: string | null;
+  campaign_tag_id?: string | null;
   /** Local do encontro; `null` remove o vínculo. */
   place_id?: string | null;
   /** Ouro disponível no encontro (peças de ouro). */
@@ -168,7 +168,7 @@ export interface UpdateTask {
    * mesmo nome da coluna atual (Encontros -> Encontros); sem equivalente, cai
    * na Inbox. Planta e local do card são perdidos (são do projeto de origem).
    */
-  project_id?: string;
+  campaign_id?: string;
   section_id?: string | null;
 }
 
@@ -204,7 +204,7 @@ export type Action = 'created' | 'updated' | 'deleted';
 export interface ChangeEvent {
   entity: Entity;
   action: Action;
-  project_id: string | null;
+  campaign_id: string | null;
   id: string;
 }
 
@@ -213,7 +213,7 @@ export interface ChangeEvent {
 /** Categoria de um projeto, aplicável aos cards dele. */
 export interface Category {
   id: string;
-  project_id: string;
+  campaign_id: string;
   name: string;
   /** Cor em formato CSS (ex.: `#4f8cff`). */
   color: string;
@@ -232,8 +232,8 @@ export interface UpdateCategory {
 }
 
 /** Associação card <-> categoria. */
-export interface TaskCategory {
-  task_id: string;
+export interface CardCategory {
+  card_id: string;
   category_id: string;
 }
 
@@ -241,7 +241,7 @@ export interface TaskCategory {
 
 export interface Comment {
   id: string;
-  task_id: string;
+  card_id: string;
   body: string;
   created_at: string;
   updated_at: string;
@@ -249,7 +249,7 @@ export interface Comment {
 
 export interface ChecklistItem {
   id: string;
-  task_id: string;
+  card_id: string;
   content: string;
   done: boolean;
   position: number;
@@ -270,7 +270,7 @@ export interface UpdateChecklistItem {
 export interface EncounterMonster {
   id: string;
   /** Card do encontro. */
-  task_id: string;
+  card_id: string;
   monster_id: string;
   quantity: number;
   position: number;
@@ -296,7 +296,7 @@ export type NpcStatus = 'alive' | 'dead' | 'missing';
  */
 export interface NpcSheet {
   id: string;
-  task_id: string;
+  card_id: string;
   alias: string;
   portrait_url: string;
   color: string;
@@ -338,7 +338,7 @@ export interface NpcSheet {
 export interface LootItem {
   id: string;
   /** Card do encontro. */
-  task_id: string;
+  card_id: string;
   /** Item do catálogo (`dnd_items`). */
   item_id: string;
   quantity: number;
@@ -569,7 +569,7 @@ export interface CombatStat {
 export interface MonsterSummary {
   id: string;
   /** `null` = bestiário global; preenchido = homebrew da campanha. */
-  project_id: string | null;
+  campaign_id: string | null;
   name: string;
   /** Tamanho abreviado do livro: T, S, M, L, H, G (ou "S/M"). */
   size: string;
@@ -643,7 +643,7 @@ export interface MonsterTranslation {
 /** O monstro do bestiário com o stat block inteiro. */
 export interface Monster {
   id: string;
-  project_id: string | null;
+  campaign_id: string | null;
   name: string;
   size: string;
   kind: string;
@@ -709,7 +709,7 @@ export interface Monster {
 export interface SpellSummary {
   id: string;
   /** `null` = catálogo global; preenchido = magia de casa da campanha. */
-  project_id: string | null;
+  campaign_id: string | null;
   name: string;
   /** Livro de origem: `XPHB` (PHB 2024) ou `PHB` (PHB 2014). */
   source: string;
@@ -1189,13 +1189,13 @@ export interface BackgroundTranslation {
 /** Tipo de anotação: sessão de campanha ou nota de mundo. */
 export type JournalKind = 'session' | 'note';
 
-export interface JournalEntry {
+export interface Note {
   id: string;
   /** Data da anotação diária e da sessão; `null` nas notas. */
   entry_date: string | null;
   /** Campanha da sessão/nota; `null` na anotação diária, na nota solta e na
    * sessão sem etiqueta. */
-  project_id: string | null;
+  campaign_id: string | null;
   /** Título da sessão/nota (vazio na anotação diária). */
   title: string;
   kind: JournalKind;
@@ -1218,7 +1218,7 @@ export interface JournalBookmark {
 export interface JournalLink {
   id: string;
   entry_id: string;
-  task_id: string | null;
+  card_id: string | null;
   /** Título do card vinculado. */
   task_title: string | null;
   /** Projeto do card vinculado; `null` nos demais alvos. */
@@ -1255,7 +1255,7 @@ export interface JournalLink {
  * antecedente ou talento —, nunca mais de um.
  */
 export interface CreateJournalLink {
-  task_id?: string;
+  card_id?: string;
   character_id?: string;
   monster_id?: string;
   spell_id?: string;
@@ -1266,11 +1266,11 @@ export interface CreateJournalLink {
   feat_id?: string;
 }
 
-export interface CreateJournalEntry {
+export interface CreateNote {
   /** Data da anotação diária ou da sessão. */
   entry_date?: string;
   /** Quando presente, a nota pertence à campanha. */
-  project_id?: string;
+  campaign_id?: string;
   title?: string;
   /**
    * `session` (padrão na campanha) ou `note`. `note` sem campanha e sem data
@@ -1281,7 +1281,7 @@ export interface CreateJournalEntry {
   position?: number;
 }
 
-export interface UpdateJournalEntry {
+export interface UpdateNote {
   title?: string;
   content?: string;
   position?: number;
@@ -1291,7 +1291,7 @@ export interface UpdateJournalEntry {
   /** Arquiva/desarquiva a sessão. */
   archived?: boolean;
   /** Campanha da sessão; `null` deixa a sessão sem campanha. */
-  project_id?: string | null;
+  campaign_id?: string | null;
   /** Substitui os bookmarks da nota pela lista enviada. */
   bookmarks?: JournalBookmark[];
 }
@@ -1303,9 +1303,9 @@ export interface Canvas {
   id: string;
   name: string;
   /** Perfil dono do mapa. */
-  profile: ProjectProfile;
+  profile: CampaignProfile;
   /** Campanha do mapa (perfil dnd); `null` = mapa solto no perfil. */
-  project_id: string | null;
+  campaign_id: string | null;
   position: number;
   /** Cadeado do layout: mover, redimensionar, ordem, conexões e traços ficam
    *  bloqueados; leitura e edição de conteúdo continuam. */
@@ -1323,7 +1323,7 @@ export interface CanvasNode {
   canvas_id: string;
   kind: CanvasNodeKind;
   /** Tarefa referenciada (apenas para `kind = 'card'`). */
-  task_id: string | null;
+  card_id: string | null;
   /** Texto da nota (apenas para `kind = 'note'`). */
   text: string;
   color: string;
@@ -1371,9 +1371,9 @@ export interface CanvasGraph {
 
 export interface CreateCanvas {
   name: string;
-  profile?: ProjectProfile;
+  profile?: CampaignProfile;
   /** Campanha do mapa (perfil dnd). */
-  project_id?: string;
+  campaign_id?: string;
   position?: number;
 }
 
@@ -1381,14 +1381,14 @@ export interface UpdateCanvas {
   name?: string;
   position?: number;
   /** Campanha do mapa; `null` desliga o vínculo. */
-  project_id?: string | null;
+  campaign_id?: string | null;
   /** Trava/destrava o layout do mapa. */
   locked?: boolean;
 }
 
 export interface CreateCanvasNode {
   kind: CanvasNodeKind;
-  task_id?: string | null;
+  card_id?: string | null;
   text?: string;
   color?: string;
   image_url?: string;
@@ -1629,7 +1629,7 @@ export interface AutofillState {
 export interface Character {
   id: string;
   /** Campanha da ficha; `null` = sem campanha. É etiqueta de filtro. */
-  campaign_id: string | null;
+  campaign_tag_id: string | null;
   name: string;
   class: string;
   level: number;
@@ -1718,7 +1718,7 @@ export interface Character {
 
 export interface CreateCharacter {
   /** Campanha da ficha; opcional. */
-  campaign_id?: string | null;
+  campaign_tag_id?: string | null;
   name: string;
   class?: string;
   level?: number;

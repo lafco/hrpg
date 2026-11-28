@@ -3,12 +3,12 @@
   import { autofocus, composerKeys } from '../actions';
   import Icon from './Icon.svelte';
   import ProjectContextMenu from './ProjectContextMenu.svelte';
-  import type { Project } from '../types';
+  import type { Campaign } from '../types';
 
   let adding = $state(false);
   let name = $state('');
   /** Projeto e posição do menu de contexto (botão direito na lista). */
-  let projectMenu = $state<{ project: Project; x: number; y: number } | null>(null);
+  let projectMenu = $state<{ project: Campaign; x: number; y: number } | null>(null);
 
   let addingCanvas = $state(false);
   let canvasName = $state('');
@@ -17,8 +17,8 @@
    * As campanhas: os projetos internos (Notas e o acervo da Mesa) têm abas
    * próprias e não entram na lista.
    */
-  const projects = $derived(
-    store.visibleProjects.filter((p) => !p.is_journal && !p.is_mesa),
+  const campaigns = $derived(
+    store.visibleProjects.filter((p) => !p.is_notes && !p.is_mesa),
   );
 
   async function submit(event: SubmitEvent) {
@@ -35,7 +35,7 @@
     name = '';
   }
 
-  function openProjectMenu(event: MouseEvent, project: Project) {
+  function openProjectMenu(event: MouseEvent, project: Campaign) {
     event.preventDefault();
     event.stopPropagation();
     projectMenu = { project, x: event.clientX, y: event.clientY };
@@ -93,7 +93,7 @@
 
       <div class="sep"></div>
 
-      {#each projects as project (project.id)}
+      {#each campaigns as project (project.id)}
         <div
           class="project-row"
           class:active={!store.showGlobalCalendar &&

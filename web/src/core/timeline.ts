@@ -1,5 +1,5 @@
 // Layout compartilhado da linha do tempo horizontal (desktop e mobile).
-import type { Task } from './types';
+import type { Card } from './types';
 
 /** Largura (px) de cada dia na linha. */
 export const LINE_DAY_W = 190;
@@ -13,7 +13,7 @@ export const LINE_END_PAD = 4;
 export interface LineDay {
   key: string;
   x: number;
-  tasks: Task[];
+  cards: Card[];
   isToday: boolean;
 }
 
@@ -54,13 +54,13 @@ function dayDiff(a: string, b: string): number {
  * pontos da linha batem com as colunas.
  */
 export function buildTimeline(
-  tasks: Task[],
+  cards: Card[],
   todayKey: string,
   options: TimelineOptions = {},
 ): TimelineLayout {
   const gapPx = options.gapPx ?? 0;
-  const byDay = new Map<string, Task[]>();
-  for (const t of tasks) {
+  const byDay = new Map<string, Card[]>();
+  for (const t of cards) {
     if (!t.due_date) continue;
     const list = byDay.get(t.due_date);
     if (list) list.push(t);
@@ -104,7 +104,7 @@ export function buildTimeline(
       const key = addDaysKey(a, i);
       items.push({
         kind: 'day',
-        day: { key, x: cursor, tasks: byDay.get(key) ?? [], isToday: key === todayKey },
+        day: { key, x: cursor, cards: byDay.get(key) ?? [], isToday: key === todayKey },
       });
       cursor += LINE_DAY_W + gapPx;
     }

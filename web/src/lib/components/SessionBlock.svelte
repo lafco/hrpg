@@ -6,9 +6,9 @@
   import NoteEditor from '@hrpg/core/components/NoteEditor.svelte';
   import { noteToken, type NoteTargetKind } from '@hrpg/core/noteTokens';
   import type { NoteEditorHandle } from '@hrpg/core/noteEditor';
-  import type { JournalEntry, Task } from '@hrpg/core/types';
+  import type { Note, Card } from '@hrpg/core/types';
 
-  let { session }: { session: JournalEntry } = $props();
+  let { session }: { session: Note } = $props();
 
   /** Remoção em duas etapas: a primeira pergunta, a segunda remove. */
   let confirmingDelete = $state(false);
@@ -24,8 +24,8 @@
   /** Cards de encontro vinculados a esta sessão: são o que se ativa na mesa. */
   const encounters = $derived(
     links
-      .map((link) => (link.task_id ? store.taskById(link.task_id) : null))
-      .filter((task): task is Task => !!task && store.isEncounter(task)),
+      .map((link) => (link.card_id ? store.cardById(link.card_id) : null))
+      .filter((task): task is Card => !!task && store.isEncounter(task)),
   );
 
   /** Combates já encerrados nesta sessão, para o resumo da noite. */
@@ -64,8 +64,8 @@
   }
 
   /** Ativa o combate do encontro nesta sessão. */
-  async function activate(taskId: string) {
-    await store.startCombat(taskId, session.id);
+  async function activate(cardId: string) {
+    await store.startCombat(cardId, session.id);
   }
 
   /** Insere o embutido do card/ficha no texto e cria o vínculo da sessão. */

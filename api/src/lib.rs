@@ -37,12 +37,12 @@ pub fn router() -> Router<AppState> {
     Router::new()
         // Encontros e loot de um card (campanha).
         .route(
-            "/tasks/{task_id}/monsters",
+            "/cards/{card_id}/monsters",
             get(encounter_monsters::list_encounter_monsters)
                 .post(encounter_monsters::add_encounter_monster),
         )
         .route(
-            "/tasks/{task_id}/loot",
+            "/cards/{card_id}/loot",
             get(loot::list_loot_items).post(loot::add_loot_item),
         )
         .route(
@@ -206,11 +206,11 @@ pub fn router() -> Router<AppState> {
         // NPCs (ficha presa a um card de campanha).
         .route("/npcs", get(npcs::list_sheets))
         .route(
-            "/npcs/{task_id}",
+            "/npcs/{card_id}",
             get(npcs::get_sheet).put(npcs::upsert_sheet),
         )
         .route(
-            "/npcs/{task_id}/spells",
+            "/npcs/{card_id}/spells",
             get(npcs::list_npc_spells).post(npcs::add_npc_spell),
         )
         .route(

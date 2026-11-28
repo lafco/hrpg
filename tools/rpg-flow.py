@@ -56,12 +56,12 @@ def passo(nome, metodo, caminho, corpo=None, esperado=(200, 201)):
     return out
 
 
-proj = passo("criar projeto dnd", "POST", "/projects", {"name": "Flow RPG", "profile": "dnd"})
+proj = passo("criar campanha", "POST", "/campaigns", {"name": "Flow RPG"})
 pid = proj["id"]
-secoes = passo("listar seções", "GET", f"/projects/{pid}/sections")
+secoes = passo("listar seções", "GET", f"/campaigns/{pid}/sections")
 sec = secoes[0]["id"] if secoes else None
 if not sec:
-    sec = passo("criar seção", "POST", f"/projects/{pid}/sections", {"name": "Sessões"})["id"]
+    sec = passo("criar seção", "POST", f"/campaigns/{pid}/sections", {"name": "Sessões"})["id"]
 
 # Catálogo do livro (leitura + patch)
 classes = passo("catálogo classes", "GET", "/classes")
@@ -109,26 +109,26 @@ if e3:
     passo("apagar entry", "DELETE", f"/character-entries/{e3['id']}", esperado=(200, 204))
 
 # --- card de encontro + bestiário dentro dele ---
-card = passo("criar card encontro", "POST", f"/projects/{pid}/tasks", {
+card = passo("criar card encontro", "POST", f"/campaigns/{pid}/cards", {
     "section_id": sec, "title": "Emboscada em Saltmarsh", "position": 0,
 })
 task_id = card["id"]
 monstros = passo("listar monstros", "GET", "/monsters?all=true")
 mon_id = monstros[0]["id"]
 passo("monstro do bestiário", "GET", f"/monsters/{mon_id}")
-mon_card = passo("monstro no encontro", "POST", f"/tasks/{task_id}/monsters",
+mon_card = passo("monstro no encontro", "POST", f"/cards/{task_id}/monsters",
                  {"monster_id": mon_id, "quantity": 2})
-passo("monstros do encontro", "GET", f"/tasks/{task_id}/monsters")
+passo("monstros do encontro", "GET", f"/cards/{task_id}/monsters")
 if mon_card:
     passo("ajustar quantidade", "PATCH", f"/encounter-monsters/{mon_card['id']}", {"quantity": 3})
-extra = passo("segundo monstro no encontro", "POST", f"/tasks/{task_id}/monsters",
+extra = passo("segundo monstro no encontro", "POST", f"/cards/{task_id}/monsters",
               {"monster_id": monstros[1]["id"]})
 if extra:
     passo("remover monstro do encontro", "DELETE", f"/encounter-monsters/{extra['id']}",
           esperado=(200, 204))
-loot = passo("loot do encontro", "POST", f"/tasks/{task_id}/loot",
+loot = passo("loot do encontro", "POST", f"/cards/{task_id}/loot",
              {"item_id": itens[0]["id"], "quantity": 2})
-passo("loot listado", "GET", f"/tasks/{task_id}/loot")
+passo("loot listado", "GET", f"/cards/{task_id}/loot")
 if loot:
     passo("ajustar loot", "PATCH", f"/loot-items/{loot['id']}", {"quantity": 5})
 
@@ -146,7 +146,7 @@ if npc_sp:
 sessao = passo("criar sessão (journal)", "POST", "/journal", {
     "project_id": pid, "title": "Sessão 12", "kind": "session", "content": "notas",
 })
-passo("card da sessão", "POST", f"/projects/{pid}/tasks", {
+passo("card da sessão", "POST", f"/campaigns/{pid}/cards", {
     "section_id": sec, "title": "Sessão 12", "position": 1,
 })
 combate = passo("criar combate", "POST", "/combats", {
@@ -178,7 +178,7 @@ magia = passo("criar magia", "POST", "/spells", {
 })
 if magia:
     passo("editar magia", "PATCH", f"/spells/{magia['id']}", {"level": 3})
-    passo("duplicar magia", "POST", f"/spells/{magia['id']}/duplicate", {"project_id": pid})
+    passo("duplicar magia", "POST", f"/spells/{magia['id']}/duplicate", {"campaign_tag_id": pid})
     passo("filtro magia por escola", "GET", "/spells?school=V&all=true")
     passo("filtro magia por classe", "GET", "/spells?class=Mago&all=true")
     passo("apagar magia", "DELETE", f"/spells/{magia['id']}", esperado=(200, 204))
@@ -195,7 +195,7 @@ if m:
     passo("filtro por nível de desafio", "GET", "/monsters?all=true&cr_max=2")
     passo("magia do monstro", "POST", f"/monsters/{m['id']}/spells", {"spell_id": magias[0]["id"]})
     passo("magias do monstro", "GET", f"/monsters/{m['id']}/spells")
-    passo("duplicar monstro", "POST", f"/monsters/{m['id']}/duplicate", {"project_id": pid})
+    passo("duplicar monstro", "POST", f"/monsters/{m['id']}/duplicate", {"campaign_tag_id": pid})
     passo("apagar monstro", "DELETE", f"/monsters/{m['id']}", esperado=(200, 204))
 
 # --- exclusões (onde o FK do SQLite diverge do Postgres) ---
@@ -216,10 +216,10 @@ if combate:
     passo("combates depois", "GET", "/combats")
 
 # Encounter card: apagar o card derruba monstros e loot dele (cascade).
-passo("apagar card de encontro", "DELETE", f"/tasks/{task_id}", esperado=(200, 204))
-passo("loot do card apagado", "GET", f"/tasks/{task_id}/loot", esperado=(200, 404))
-passo("apagar projeto da campanha", "DELETE", f"/projects/{pid}", esperado=(200, 204))
-passo("projetos depois", "GET", "/projects")
+passo("apagar card de encontro", "DELETE", f"/cards/{task_id}", esperado=(200, 204))
+passo("loot do card apagado", "GET", f"/cards/{task_id}/loot", esperado=(200, 404))
+passo("apagar projeto da campanha", "DELETE", f"/campaigns/{pid}", esperado=(200, 204))
+passo("projetos depois", "GET", "/campaigns")
 
 print()
 if falhas:

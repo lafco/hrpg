@@ -422,7 +422,7 @@
       <footer>
         <span>{monster.source}{#if monster.source_page} p. {monster.source_page}{/if}</span>
         {#if monster.family}<span>· {monster.family}</span>{/if}
-        {#if monster.project_id === null && store.mesaCampaign}
+        {#if monster.campaign_id === null && store.mesaCampaign}
           <span class="spacer"></span>
           <button
             class="ghost"

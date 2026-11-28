@@ -11,23 +11,23 @@ use hrpg_core::error::{AppError, AppResult};
 use hrpg_core::state::AppState;
 
 /// Colunas do monstro do encontro, já com o nome/CR/PV do bestiário.
-const COLUMNS: &str = "em.id, em.task_id, em.monster_id, em.quantity, em.position, \
+const COLUMNS: &str = "em.id, em.card_id, em.monster_id, em.quantity, em.position, \
      m.name, m.cr, m.hp_average, em.created_at, em.updated_at";
 
 /// Lista os monstros de um encontro, na ordem da iniciativa.
 pub async fn list_encounter_monsters(
     State(state): State<AppState>,
-    Path(task_id): Path<Uuid>,
+    Path(card_id): Path<Uuid>,
 ) -> AppResult<Json<Vec<EncounterMonster>>> {
-    hrpg_core::project_of_task(&state.pool, task_id).await?;
+    hrpg_core::project_of_task(&state.pool, card_id).await?;
 
     let query = format!(
         "SELECT {COLUMNS} FROM encounter_monsters em \
          JOIN monsters m ON m.id = em.monster_id \
-         WHERE em.task_id = $1 ORDER BY em.position, lower(m.name)"
+         WHERE em.card_id = $1 ORDER BY em.position, lower(m.name)"
     );
     let rows = sqlx::query_as::<_, EncounterMonster>(&query)
-        .bind(task_id)
+        .bind(card_id)
         .fetch_all(&state.pool)
         .await?;
 
@@ -39,10 +39,10 @@ pub async fn list_encounter_monsters(
 /// Se o monstro já estiver no encontro, a quantidade é somada.
 pub async fn add_encounter_monster(
     State(state): State<AppState>,
-    Path(task_id): Path<Uuid>,
+    Path(card_id): Path<Uuid>,
     Json(payload): Json<AddEncounterMonster>,
 ) -> AppResult<(StatusCode, Json<EncounterMonster>)> {
-    let project_id = hrpg_core::project_of_task(&state.pool, task_id).await?;
+    let campaign_id = hrpg_core::project_of_task(&state.pool, card_id).await?;
 
     let quantity = payload.quantity.unwrap_or(1);
     if quantity < 1 {
@@ -60,23 +60,23 @@ pub async fn add_encounter_monster(
     }
 
     let id: Uuid = sqlx::query_scalar(
-        "INSERT INTO encounter_monsters (id, task_id, monster_id, quantity, position) \
+        "INSERT INTO encounter_monsters (id, card_id, monster_id, quantity, position) \
          VALUES ($1, $2, $3, $4, \
-             (SELECT CAST(COALESCE(MAX(position), 0) AS REAL) + 1 FROM encounter_monsters WHERE task_id = $2)) \
-         ON CONFLICT (task_id, monster_id) \
+             (SELECT CAST(COALESCE(MAX(position), 0) AS REAL) + 1 FROM encounter_monsters WHERE card_id = $2)) \
+         ON CONFLICT (card_id, monster_id) \
          DO UPDATE SET quantity = encounter_monsters.quantity + EXCLUDED.quantity, \
                        updated_at = CURRENT_TIMESTAMP \
          RETURNING id",
     )
     .bind(Uuid::new_v4())
-    .bind(task_id)
+    .bind(card_id)
     .bind(payload.monster_id)
     .bind(quantity)
     .fetch_one(&state.pool)
     .await?;
 
     let row = fetch_row(&state, id).await?;
-    refresh_total(&state, task_id, project_id).await?;
+    refresh_total(&state, card_id, campaign_id).await?;
     Ok((StatusCode::CREATED, Json(row)))
 }
 
@@ -100,17 +100,17 @@ pub async fn update_encounter_monster(
     if let Some(position) = payload.position {
         qb.push(", position = ").push_bind(position);
     }
-    qb.push(" WHERE id = ").push_bind(id).push(" RETURNING task_id");
+    qb.push(" WHERE id = ").push_bind(id).push(" RETURNING card_id");
 
-    let task_id: Uuid = qb
+    let card_id: Uuid = qb
         .build_query_scalar::<Uuid>()
         .fetch_optional(&state.pool)
         .await?
         .ok_or(AppError::NotFound)?;
 
-    let project_id = hrpg_core::project_of_task(&state.pool, task_id).await?;
+    let campaign_id = hrpg_core::project_of_task(&state.pool, card_id).await?;
     let row = fetch_row(&state, id).await?;
-    refresh_total(&state, task_id, project_id).await?;
+    refresh_total(&state, card_id, campaign_id).await?;
     Ok(Json(row))
 }
 
@@ -119,15 +119,15 @@ pub async fn delete_encounter_monster(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
 ) -> AppResult<StatusCode> {
-    let task_id: Option<Uuid> =
-        sqlx::query_scalar("DELETE FROM encounter_monsters WHERE id = $1 RETURNING task_id")
+    let card_id: Option<Uuid> =
+        sqlx::query_scalar("DELETE FROM encounter_monsters WHERE id = $1 RETURNING card_id")
             .bind(id)
             .fetch_optional(&state.pool)
             .await?;
-    let task_id = task_id.ok_or(AppError::NotFound)?;
+    let card_id = card_id.ok_or(AppError::NotFound)?;
 
-    let project_id = hrpg_core::project_of_task(&state.pool, task_id).await?;
-    refresh_total(&state, task_id, project_id).await?;
+    let campaign_id = hrpg_core::project_of_task(&state.pool, card_id).await?;
+    refresh_total(&state, card_id, campaign_id).await?;
     Ok(StatusCode::NO_CONTENT)
 }
 
@@ -146,29 +146,29 @@ async fn fetch_row(state: &AppState, id: Uuid) -> AppResult<EncounterMonster> {
 
 /// Recalcula o total cacheado no card do encontro, o resumo dos monstros e
 /// avisa os clientes.
-async fn refresh_total(state: &AppState, task_id: Uuid, project_id: Uuid) -> AppResult<()> {
+async fn refresh_total(state: &AppState, card_id: Uuid, campaign_id: Uuid) -> AppResult<()> {
     sqlx::query(
-        "UPDATE tasks SET monster_count = COALESCE( \
-             (SELECT SUM(quantity) FROM encounter_monsters WHERE task_id = $1), 0), \
+        "UPDATE cards SET monster_count = COALESCE( \
+             (SELECT SUM(quantity) FROM encounter_monsters WHERE card_id = $1), 0), \
          encounter_summary = COALESCE( \
              (SELECT group_concat( \
                       CASE WHEN em.quantity > 1 THEN em.quantity || 'x ' ELSE '' END || m.name, \
                       ', ' ORDER BY em.position, lower(m.name)) \
               FROM encounter_monsters em \
               JOIN monsters m ON m.id = em.monster_id \
-              WHERE em.task_id = $1), ''), \
+              WHERE em.card_id = $1), ''), \
          updated_at = CURRENT_TIMESTAMP \
          WHERE id = $1",
     )
-    .bind(task_id)
+    .bind(card_id)
     .execute(&state.pool)
     .await?;
 
     state.publish(ChangeEvent::new(
-        Entity::Task,
+        Entity::Card,
         Action::Updated,
-        Some(project_id),
-        task_id,
+        Some(campaign_id),
+        card_id,
     ));
     Ok(())
 }

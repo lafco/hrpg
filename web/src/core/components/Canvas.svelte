@@ -761,9 +761,9 @@
 
   /** Abre a tarefa de um nó de card (duplo clique ou Enter). */
   function openNodeTask(node: CanvasNode) {
-    if (node.kind !== 'card' || !node.task_id) return;
+    if (node.kind !== 'card' || !node.card_id) return;
     const task = store.taskForNode(node);
-    if (task) void store.openTaskInProject(task.project_id, task.id);
+    if (task) void store.openTaskInProject(task.campaign_id, task.id);
   }
 
   /** Arma a conexão a partir de um nó; o próximo clique escolhe o destino. */
@@ -842,12 +842,12 @@
     pendingSpot = null;
   }
 
-  async function confirmAddCard(taskId: string) {
+  async function confirmAddCard(cardId: string) {
     const spot = pendingSpot ?? nextSpot();
     pendingSpot = null;
     addModal = null;
     addQuery = '';
-    await store.addCanvasCardNode(taskId, spot.x, spot.y);
+    await store.addCanvasCardNode(cardId, spot.x, spot.y);
   }
 
   async function confirmAddNote() {
@@ -923,7 +923,7 @@
   }
 
   function projectColor(projectId: string): string {
-    return store.projects.find((p) => p.id === projectId)?.color ?? 'var(--accent)';
+    return store.campaigns.find((p) => p.id === projectId)?.color ?? 'var(--accent)';
   }
 
   function formatDue(date: string): string {
@@ -1340,7 +1340,7 @@
             style:--node-color={node.kind === 'note'
               ? node.color || 'var(--warn)'
               : taskOf(node)
-                ? projectColor(taskOf(node)!.project_id)
+                ? projectColor(taskOf(node)!.campaign_id)
                 : 'var(--muted)'}
             data-node-id={node.id}
             class:sel={selectedNodeId === node.id}

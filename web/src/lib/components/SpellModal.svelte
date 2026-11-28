@@ -185,7 +185,7 @@
         {#if spell.subclasses.length > 0}
           <span title="Subclasses com a magia na lista">· {subclassesText(spell.subclasses)}</span>
         {/if}
-        {#if spell.project_id === null && store.mesaCampaign}
+        {#if spell.campaign_id === null && store.mesaCampaign}
           <span class="spacer"></span>
           <button
             class="ghost"

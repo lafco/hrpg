@@ -11,15 +11,15 @@ use crate::state::AppState;
 /// Lista as seções de um projeto, ordenadas por `position`.
 pub async fn list_sections(
     State(state): State<AppState>,
-    Path(project_id): Path<Uuid>,
+    Path(campaign_id): Path<Uuid>,
 ) -> AppResult<Json<Vec<Section>>> {
-    super::ensure_project(&state.pool, project_id).await?;
+    super::ensure_project(&state.pool, campaign_id).await?;
 
     let sections = sqlx::query_as::<_, Section>(
-        "SELECT id, project_id, name, position, created_at, updated_at \
-         FROM sections WHERE project_id = $1 ORDER BY position, created_at",
+        "SELECT id, campaign_id, name, position, created_at, updated_at \
+         FROM sections WHERE campaign_id = $1 ORDER BY position, created_at",
     )
-    .bind(project_id)
+    .bind(campaign_id)
     .fetch_all(&state.pool)
     .await?;
 
@@ -29,10 +29,10 @@ pub async fn list_sections(
 /// Cria uma seção. Sem `position`, vai para o fim do projeto.
 pub async fn create_section(
     State(state): State<AppState>,
-    Path(project_id): Path<Uuid>,
+    Path(campaign_id): Path<Uuid>,
     Json(payload): Json<CreateSection>,
 ) -> AppResult<(StatusCode, Json<Section>)> {
-    super::ensure_project(&state.pool, project_id).await?;
+    super::ensure_project(&state.pool, campaign_id).await?;
 
     let name = payload.name.trim();
     if name.is_empty() {
@@ -43,20 +43,20 @@ pub async fn create_section(
         Some(position) => position,
         None => {
             sqlx::query_scalar::<_, f64>(
-                "SELECT CAST(COALESCE(MAX(position), 0) AS REAL) + 1 FROM sections WHERE project_id = $1",
+                "SELECT CAST(COALESCE(MAX(position), 0) AS REAL) + 1 FROM sections WHERE campaign_id = $1",
             )
-            .bind(project_id)
+            .bind(campaign_id)
             .fetch_one(&state.pool)
             .await?
         }
     };
 
     let section = sqlx::query_as::<_, Section>(
-        "INSERT INTO sections (id, project_id, name, position) VALUES ($1, $2, $3, $4) \
-         RETURNING id, project_id, name, position, created_at, updated_at",
+        "INSERT INTO sections (id, campaign_id, name, position) VALUES ($1, $2, $3, $4) \
+         RETURNING id, campaign_id, name, position, created_at, updated_at",
     )
     .bind(Uuid::new_v4())
-    .bind(project_id)
+    .bind(campaign_id)
     .bind(name)
     .bind(position)
     .fetch_one(&state.pool)
@@ -65,7 +65,7 @@ pub async fn create_section(
     state.publish(ChangeEvent::new(
         Entity::Section,
         Action::Created,
-        Some(project_id),
+        Some(campaign_id),
         section.id,
     ));
 
@@ -92,7 +92,7 @@ pub async fn update_section(
     }
 
     qb.push(" WHERE id = ").push_bind(id);
-    qb.push(" RETURNING id, project_id, name, position, created_at, updated_at");
+    qb.push(" RETURNING id, campaign_id, name, position, created_at, updated_at");
 
     let section = qb
         .build_query_as::<Section>()
@@ -103,7 +103,7 @@ pub async fn update_section(
     state.publish(ChangeEvent::new(
         Entity::Section,
         Action::Updated,
-        Some(section.project_id),
+        Some(section.campaign_id),
         section.id,
     ));
 
@@ -115,8 +115,8 @@ pub async fn delete_section(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
 ) -> AppResult<StatusCode> {
-    let project_id = sqlx::query_scalar::<_, Uuid>(
-        "DELETE FROM sections WHERE id = $1 RETURNING project_id",
+    let campaign_id = sqlx::query_scalar::<_, Uuid>(
+        "DELETE FROM sections WHERE id = $1 RETURNING campaign_id",
     )
     .bind(id)
     .fetch_optional(&state.pool)
@@ -126,7 +126,7 @@ pub async fn delete_section(
     state.publish(ChangeEvent::new(
         Entity::Section,
         Action::Deleted,
-        Some(project_id),
+        Some(campaign_id),
         id,
     ));
 

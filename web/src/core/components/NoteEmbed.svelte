@@ -35,7 +35,7 @@
   );
   const visible = $derived(store.isTargetVisible(kind, id, entryId));
 
-  const task = $derived(kind === 'card' ? store.taskById(id) : null);
+  const task = $derived(kind === 'card' ? store.cardById(id) : null);
   const character = $derived(
     kind === 'ficha' ? (store.characters.find((candidate) => candidate.id === id) ?? null) : null,
   );
@@ -68,7 +68,7 @@
   );
 
   const project = $derived(
-    task ? (store.projects.find((candidate) => candidate.id === task.project_id) ?? null) : null,
+    task ? (store.campaigns.find((candidate) => candidate.id === task.campaign_id) ?? null) : null,
   );
 
   const color = $derived(
@@ -91,7 +91,7 @@
       if (task.completed) parts.push('concluído');
       else {
         const section = store
-          .sectionsOf(task.project_id)
+          .sectionsOf(task.campaign_id)
           .find((candidate) => candidate.id === task.section_id);
         if (section) parts.push(section.name);
       }

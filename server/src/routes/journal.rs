@@ -3,8 +3,8 @@ use axum::http::StatusCode;
 use axum::Json;
 use chrono::NaiveDate;
 use hrpg_shared::{
-    is_valid_journal_kind, Action, ChangeEvent, CreateJournalEntry, CreateJournalLink, Entity,
-    JournalEntry, JournalLink, UpdateJournalEntry,
+    is_valid_journal_kind, Action, ChangeEvent, CreateNote, CreateJournalLink, Entity,
+    Note, JournalLink, UpdateNote,
 };
 use serde::Deserialize;
 use sqlx::{Sqlite, QueryBuilder};
@@ -21,7 +21,7 @@ pub struct JournalFilter {
     #[serde(default)]
     pub to: Option<NaiveDate>,
     #[serde(default)]
-    pub project_id: Option<Uuid>,
+    pub campaign_id: Option<Uuid>,
     /// `session` ou `note`: separa as sessões das notas de mundo.
     #[serde(default)]
     pub kind: Option<String>,
@@ -34,25 +34,25 @@ pub struct JournalFilter {
     pub all: bool,
 }
 
-/// Lista anotações. Com `project_id`, lista as sessões/notas da campanha; sem
+/// Lista anotações. Com `campaign_id`, lista as sessões/notas da campanha; sem
 /// ele e sem `all`, lista as anotações diárias e as notas soltas (sessões nunca
 /// aparecem no diário). `undated` restringe às notas soltas.
 pub async fn list_entries(
     State(state): State<AppState>,
     Query(filter): Query<JournalFilter>,
-) -> AppResult<Json<Vec<JournalEntry>>> {
+) -> AppResult<Json<Vec<Note>>> {
     let mut qb = QueryBuilder::<Sqlite>::new(
-        "SELECT id, entry_date, project_id, title, kind, archived, position, content, bookmarks, \
+        "SELECT id, entry_date, campaign_id, title, kind, archived, position, content, bookmarks, \
                 created_at, updated_at \
-         FROM journal_entries WHERE 1 = 1",
+         FROM notes WHERE 1 = 1",
     );
-    match (filter.project_id, filter.all) {
-        (Some(project_id), _) => {
-            qb.push(" AND project_id = ").push_bind(project_id);
+    match (filter.campaign_id, filter.all) {
+        (Some(campaign_id), _) => {
+            qb.push(" AND campaign_id = ").push_bind(campaign_id);
         }
         (None, true) => {}
         (None, false) => {
-            qb.push(" AND project_id IS NULL");
+            qb.push(" AND campaign_id IS NULL");
         }
     }
     if let Some(kind) = filter.kind.as_deref() {
@@ -73,7 +73,7 @@ pub async fn list_entries(
     qb.push(" ORDER BY entry_date NULLS LAST, position, created_at");
 
     let entries = qb
-        .build_query_as::<JournalEntry>()
+        .build_query_as::<Note>()
         .fetch_all(&state.pool)
         .await?;
     Ok(Json(entries))
@@ -81,14 +81,14 @@ pub async fn list_entries(
 
 /// Cria uma anotação diária, uma sessão de campanha ou uma nota.
 ///
-/// Sessão (`project_id` sem `kind`) pode ter data e vive no fim da lista da
-/// campanha; a nota de mundo (`kind = 'note'` com `project_id`) não tem data; a
+/// Sessão (`campaign_id` sem `kind`) pode ter data e vive no fim da lista da
+/// campanha; a nota de mundo (`kind = 'note'` com `campaign_id`) não tem data; a
 /// nota solta (`kind = 'note'` sem campanha e sem data) vive numa lista própria;
 /// a anotação diária exige `entry_date` e vai para o fim do dia.
 pub async fn create_entry(
     State(state): State<AppState>,
-    Json(payload): Json<CreateJournalEntry>,
-) -> AppResult<(StatusCode, Json<JournalEntry>)> {
+    Json(payload): Json<CreateNote>,
+) -> AppResult<(StatusCode, Json<Note>)> {
     let explicit_kind = payload.kind.as_deref();
     if let Some(kind) = explicit_kind {
         if !is_valid_journal_kind(kind) {
@@ -98,7 +98,7 @@ pub async fn create_entry(
 
     // Sem campanha e sem data só passa a nota solta ou a sessão, que existem
     // fora de campanha.
-    if payload.project_id.is_none()
+    if payload.campaign_id.is_none()
         && payload.entry_date.is_none()
         && !matches!(explicit_kind, Some("note") | Some("session"))
     {
@@ -109,26 +109,26 @@ pub async fn create_entry(
 
     let kind = match explicit_kind {
         Some(kind) => kind.to_string(),
-        None if payload.project_id.is_some() => "session".to_string(),
+        None if payload.campaign_id.is_some() => "session".to_string(),
         None => "note".to_string(),
     };
 
     let position = match payload.position {
         Some(position) => position,
-        None => match (payload.project_id, payload.entry_date) {
-            (Some(project_id), _) => {
+        None => match (payload.campaign_id, payload.entry_date) {
+            (Some(campaign_id), _) => {
                 sqlx::query_scalar::<_, f64>(
-                    "SELECT CAST(COALESCE(MAX(position), 0) AS REAL) + 1 FROM journal_entries \
-                     WHERE project_id = $1",
+                    "SELECT CAST(COALESCE(MAX(position), 0) AS REAL) + 1 FROM notes \
+                     WHERE campaign_id = $1",
                 )
-                .bind(project_id)
+                .bind(campaign_id)
                 .fetch_one(&state.pool)
                 .await?
             }
             (None, Some(entry_date)) => {
                 sqlx::query_scalar::<_, f64>(
-                    "SELECT CAST(COALESCE(MAX(position), 0) AS REAL) + 1 FROM journal_entries \
-                     WHERE entry_date = $1 AND project_id IS NULL",
+                    "SELECT CAST(COALESCE(MAX(position), 0) AS REAL) + 1 FROM notes \
+                     WHERE entry_date = $1 AND campaign_id IS NULL",
                 )
                 .bind(entry_date)
                 .fetch_one(&state.pool)
@@ -137,8 +137,8 @@ pub async fn create_entry(
             // Notas soltas: a ordem é a da lista sem data, sem campanha.
             (None, None) => {
                 sqlx::query_scalar::<_, f64>(
-                    "SELECT CAST(COALESCE(MAX(position), 0) AS REAL) + 1 FROM journal_entries \
-                     WHERE entry_date IS NULL AND project_id IS NULL",
+                    "SELECT CAST(COALESCE(MAX(position), 0) AS REAL) + 1 FROM notes \
+                     WHERE entry_date IS NULL AND campaign_id IS NULL",
                 )
                 .fetch_one(&state.pool)
                 .await?
@@ -146,15 +146,15 @@ pub async fn create_entry(
         },
     };
 
-    let entry = sqlx::query_as::<_, JournalEntry>(
-        "INSERT INTO journal_entries (id, entry_date, project_id, title, kind, position, content) \
+    let entry = sqlx::query_as::<_, Note>(
+        "INSERT INTO notes (id, entry_date, campaign_id, title, kind, position, content) \
          VALUES ($1, $2, $3, $4, $5, $6, $7) \
-         RETURNING id, entry_date, project_id, title, kind, archived, position, content, bookmarks, \
+         RETURNING id, entry_date, campaign_id, title, kind, archived, position, content, bookmarks, \
                    created_at, updated_at",
     )
     .bind(Uuid::new_v4())
     .bind(payload.entry_date)
-    .bind(payload.project_id)
+    .bind(payload.campaign_id)
     .bind(payload.title.unwrap_or_default().trim())
     .bind(kind)
     .bind(position)
@@ -165,7 +165,7 @@ pub async fn create_entry(
     state.publish(ChangeEvent::new(
         Entity::Journal,
         Action::Created,
-        entry.project_id,
+        entry.campaign_id,
         entry.id,
     ));
 
@@ -176,9 +176,9 @@ pub async fn create_entry(
 pub async fn update_entry(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
-    Json(payload): Json<UpdateJournalEntry>,
-) -> AppResult<Json<JournalEntry>> {
-    let mut qb = QueryBuilder::<Sqlite>::new("UPDATE journal_entries SET updated_at = CURRENT_TIMESTAMP");
+    Json(payload): Json<UpdateNote>,
+) -> AppResult<Json<Note>> {
+    let mut qb = QueryBuilder::<Sqlite>::new("UPDATE notes SET updated_at = CURRENT_TIMESTAMP");
 
     if let Some(title) = payload.title {
         qb.push(", title = ").push_bind(title.trim().to_string());
@@ -192,8 +192,8 @@ pub async fn update_entry(
     if let Some(archived) = payload.archived {
         qb.push(", archived = ").push_bind(archived);
     }
-    if let Some(project_id) = payload.project_id {
-        qb.push(", project_id = ").push_bind(project_id);
+    if let Some(campaign_id) = payload.campaign_id {
+        qb.push(", campaign_id = ").push_bind(campaign_id);
     }
     if let Some(entry_date) = payload.entry_date {
         qb.push(", entry_date = ").push_bind(entry_date);
@@ -210,12 +210,12 @@ pub async fn update_entry(
 
     qb.push(" WHERE id = ").push_bind(id);
     qb.push(
-        " RETURNING id, entry_date, project_id, title, kind, archived, position, content, bookmarks, \
+        " RETURNING id, entry_date, campaign_id, title, kind, archived, position, content, bookmarks, \
            created_at, updated_at",
     );
 
     let entry = qb
-        .build_query_as::<JournalEntry>()
+        .build_query_as::<Note>()
         .fetch_optional(&state.pool)
         .await?
         .ok_or(AppError::NotFound)?;
@@ -223,7 +223,7 @@ pub async fn update_entry(
     state.publish(ChangeEvent::new(
         Entity::Journal,
         Action::Updated,
-        entry.project_id,
+        entry.campaign_id,
         entry.id,
     ));
 
@@ -235,7 +235,7 @@ pub async fn delete_entry(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
 ) -> AppResult<StatusCode> {
-    let result = sqlx::query("DELETE FROM journal_entries WHERE id = $1")
+    let result = sqlx::query("DELETE FROM notes WHERE id = $1")
         .bind(id)
         .execute(&state.pool)
         .await?;
@@ -257,19 +257,19 @@ pub async fn delete_entry(
 #[derive(Debug, Default, Deserialize)]
 pub struct LinkFilter {
     #[serde(default)]
-    pub project_id: Option<Uuid>,
+    pub campaign_id: Option<Uuid>,
 }
 
 /// Lista os vínculos de uma campanha (todas as sessões dela de uma vez), com o
-/// título do card e o nome do alvo. Sem `project_id`, lista todos — o que
+/// título do card e o nome do alvo. Sem `campaign_id`, lista todos — o que
 /// inclui os vínculos das notas soltas, que não têm campanha.
 pub async fn list_links(
     State(state): State<AppState>,
     Query(filter): Query<LinkFilter>,
 ) -> AppResult<Json<Vec<JournalLink>>> {
     let mut qb = QueryBuilder::<Sqlite>::new(
-        "SELECT l.id, l.entry_id, l.task_id, t.title AS task_title, \
-                t.project_id AS task_project_id, \
+        "SELECT l.id, l.note_id, l.card_id, t.title AS task_title, \
+                t.campaign_id AS task_project_id, \
                 l.character_id, c.name AS character_name, \
                 l.monster_id, m.name AS monster_name, \
                 l.spell_id, s.name AS spell_name, \
@@ -278,9 +278,9 @@ pub async fn list_links(
                 l.species_id, sp.name AS species_name, \
                 l.background_id, b.name AS background_name, \
                 l.feat_id, f.name AS feat_name, l.created_at \
-         FROM journal_links l \
-         JOIN journal_entries e ON e.id = l.entry_id \
-         LEFT JOIN tasks t ON t.id = l.task_id \
+         FROM note_links l \
+         JOIN notes e ON e.id = l.note_id \
+         LEFT JOIN cards t ON t.id = l.card_id \
          LEFT JOIN characters c ON c.id = l.character_id \
          LEFT JOIN monsters m ON m.id = l.monster_id \
          LEFT JOIN spells s ON s.id = l.spell_id \
@@ -291,8 +291,8 @@ pub async fn list_links(
          LEFT JOIN dnd_feats f ON f.id = l.feat_id \
          WHERE true",
     );
-    if let Some(project_id) = filter.project_id {
-        qb.push(" AND e.project_id = ").push_bind(project_id);
+    if let Some(campaign_id) = filter.campaign_id {
+        qb.push(" AND e.campaign_id = ").push_bind(campaign_id);
     }
     qb.push(" ORDER BY l.created_at");
 
@@ -310,13 +310,13 @@ pub async fn list_links(
 /// etiqueta.
 pub async fn create_link(
     State(state): State<AppState>,
-    Path(entry_id): Path<Uuid>,
+    Path(note_id): Path<Uuid>,
     Json(payload): Json<CreateJournalLink>,
 ) -> AppResult<(StatusCode, Json<JournalLink>)> {
-    let project_id = sqlx::query_scalar::<_, Option<Uuid>>(
-        "SELECT project_id FROM journal_entries WHERE id = $1",
+    let campaign_id = sqlx::query_scalar::<_, Option<Uuid>>(
+        "SELECT campaign_id FROM notes WHERE id = $1",
     )
-    .bind(entry_id)
+    .bind(note_id)
     .fetch_optional(&state.pool)
     .await?
     .ok_or(AppError::NotFound)?;
@@ -325,7 +325,7 @@ pub async fn create_link(
     // segunda preenchida é erro do cliente (o banco também recusa).
     let mut chosen: Option<(&str, Uuid)> = None;
     for (id, table) in [
-        (payload.task_id, "tasks"),
+        (payload.card_id, "cards"),
         (payload.character_id, "characters"),
         (payload.monster_id, "monsters"),
         (payload.spell_id, "spells"),
@@ -343,7 +343,7 @@ pub async fn create_link(
     }
     let Some((table, target_id)) = chosen else {
         return Err(AppError::BadRequest(
-            "informe um alvo: `task_id`, `character_id`, `monster_id`, `spell_id`, \
+            "informe um alvo: `card_id`, `character_id`, `monster_id`, `spell_id`, \
              `item_id`, `class_id`, `species_id`, `background_id` ou `feat_id`"
                 .into(),
         ));
@@ -352,13 +352,13 @@ pub async fn create_link(
 
     let link = sqlx::query_as::<_, JournalLink>(
         "WITH novo AS ( \
-            INSERT INTO journal_links \
-                (id, entry_id, task_id, character_id, monster_id, spell_id, item_id, \
+            INSERT INTO note_links \
+                (id, note_id, card_id, character_id, monster_id, spell_id, item_id, \
                  class_id, species_id, background_id, feat_id) \
             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING * \
          ) \
-         SELECT n.id, n.entry_id, n.task_id, t.title AS task_title, \
-                t.project_id AS task_project_id, \
+         SELECT n.id, n.note_id, n.card_id, t.title AS task_title, \
+                t.campaign_id AS task_project_id, \
                 n.character_id, c.name AS character_name, \
                 n.monster_id, m.name AS monster_name, \
                 n.spell_id, s.name AS spell_name, \
@@ -368,7 +368,7 @@ pub async fn create_link(
                 n.background_id, b.name AS background_name, \
                 n.feat_id, f.name AS feat_name, n.created_at \
          FROM novo n \
-         LEFT JOIN tasks t ON t.id = n.task_id \
+         LEFT JOIN cards t ON t.id = n.card_id \
          LEFT JOIN characters c ON c.id = n.character_id \
          LEFT JOIN monsters m ON m.id = n.monster_id \
          LEFT JOIN spells s ON s.id = n.spell_id \
@@ -379,8 +379,8 @@ pub async fn create_link(
          LEFT JOIN dnd_feats f ON f.id = n.feat_id",
     )
     .bind(Uuid::new_v4())
-    .bind(entry_id)
-    .bind(payload.task_id)
+    .bind(note_id)
+    .bind(payload.card_id)
     .bind(payload.character_id)
     .bind(payload.monster_id)
     .bind(payload.spell_id)
@@ -395,8 +395,8 @@ pub async fn create_link(
     state.publish(ChangeEvent::new(
         Entity::Journal,
         Action::Updated,
-        project_id,
-        entry_id,
+        campaign_id,
+        note_id,
     ));
 
     Ok((StatusCode::CREATED, Json(link)))
@@ -407,17 +407,17 @@ pub async fn delete_link(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
 ) -> AppResult<StatusCode> {
-    let entry_id =
-        sqlx::query_scalar::<_, Uuid>("DELETE FROM journal_links WHERE id = $1 RETURNING entry_id")
+    let note_id =
+        sqlx::query_scalar::<_, Uuid>("DELETE FROM note_links WHERE id = $1 RETURNING note_id")
             .bind(id)
             .fetch_optional(&state.pool)
             .await?
             .ok_or(AppError::NotFound)?;
 
-    let project_id = sqlx::query_scalar::<_, Option<Uuid>>(
-        "SELECT project_id FROM journal_entries WHERE id = $1",
+    let campaign_id = sqlx::query_scalar::<_, Option<Uuid>>(
+        "SELECT campaign_id FROM notes WHERE id = $1",
     )
-    .bind(entry_id)
+    .bind(note_id)
     .fetch_optional(&state.pool)
     .await?
     .flatten();
@@ -425,8 +425,8 @@ pub async fn delete_link(
     state.publish(ChangeEvent::new(
         Entity::Journal,
         Action::Updated,
-        project_id,
-        entry_id,
+        campaign_id,
+        note_id,
     ));
 
     Ok(StatusCode::NO_CONTENT)

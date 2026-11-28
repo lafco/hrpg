@@ -17,13 +17,13 @@ use sqlx::SqlitePool;
 /// formulário sem destino: o acervo da Mesa filtra por campanha e a ficha
 /// precisa de uma para pertencer.
 pub async fn garantir_singletons(pool: &SqlitePool) -> anyhow::Result<()> {
-    let notas: Option<uuid::Uuid> = sqlx::query_scalar("SELECT id FROM projects WHERE is_journal")
+    let notas: Option<uuid::Uuid> = sqlx::query_scalar("SELECT id FROM campaigns WHERE is_notes")
         .fetch_optional(pool)
         .await?;
     if notas.is_none() {
         tracing::info!("criando o projeto das Notas");
         sqlx::query(
-            "INSERT INTO projects (id, name, description, color, position, is_journal) \
+            "INSERT INTO campaigns (id, name, description, color, position, is_notes) \
              VALUES (?, 'Notas', 'Cards criados nas anotações do dia', '#8b93a1', 0, true)",
         )
         .bind(uuid::Uuid::new_v4())
@@ -31,7 +31,7 @@ pub async fn garantir_singletons(pool: &SqlitePool) -> anyhow::Result<()> {
         .await?;
     }
 
-    let mesa: Option<uuid::Uuid> = sqlx::query_scalar("SELECT id FROM projects WHERE is_mesa")
+    let mesa: Option<uuid::Uuid> = sqlx::query_scalar("SELECT id FROM campaigns WHERE is_mesa")
         .fetch_optional(pool)
         .await?;
     let mesa_id = match mesa {
@@ -39,13 +39,13 @@ pub async fn garantir_singletons(pool: &SqlitePool) -> anyhow::Result<()> {
         None => {
             tracing::info!("criando o acervo da Mesa (NPCs e encontros)");
             sqlx::query(
-                "INSERT INTO projects (id, name, description, color, position, profile, is_mesa) \
-                 VALUES (?, 'Mesa', 'Acervo da Mesa: NPCs e encontros', '#8b93a1', 0, 'dnd', true)",
+                "INSERT INTO campaigns (id, name, description, color, position, is_mesa) \
+                 VALUES (?, 'Mesa', 'Acervo da Mesa: NPCs e encontros', '#8b93a1', 0, true)",
             )
             .bind(uuid::Uuid::new_v4())
             .execute(pool)
             .await?;
-            sqlx::query_scalar("SELECT id FROM projects WHERE is_mesa")
+            sqlx::query_scalar("SELECT id FROM campaigns WHERE is_mesa")
                 .fetch_one(pool)
                 .await?
         }
@@ -53,13 +53,13 @@ pub async fn garantir_singletons(pool: &SqlitePool) -> anyhow::Result<()> {
 
     // As colunas do acervo. Uma instalação que já as tem (ou que o usuário
     // renomeou) não é tocada: só entra o que falta.
-    let secoes: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM sections WHERE project_id = ?")
+    let secoes: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM sections WHERE campaign_id = ?")
         .bind(&mesa_id)
         .fetch_one(pool)
         .await?;
     if secoes == 0 {
         for (posicao, nome) in ["Encontros", "NPCs"].iter().enumerate() {
-            sqlx::query("INSERT INTO sections (id, project_id, name, position) VALUES (?, ?, ?, ?)")
+            sqlx::query("INSERT INTO sections (id, campaign_id, name, position) VALUES (?, ?, ?, ?)")
                 .bind(uuid::Uuid::new_v4())
                 .bind(&mesa_id)
                 .bind(nome)
@@ -77,8 +77,8 @@ pub async fn garantir_singletons(pool: &SqlitePool) -> anyhow::Result<()> {
 /// A primeira campanha do RPG, se não houver nenhuma.
 async fn garantir_campanha_inicial(pool: &SqlitePool) -> anyhow::Result<()> {
     let existentes: i64 = sqlx::query_scalar(
-        "SELECT COUNT(*) FROM projects \
-         WHERE profile = 'dnd' AND NOT is_mesa AND NOT is_journal AND NOT archived",
+        "SELECT COUNT(*) FROM campaigns \
+         WHERE NOT is_mesa AND NOT is_notes AND NOT archived",
     )
     .fetch_one(pool)
     .await?;
@@ -89,8 +89,8 @@ async fn garantir_campanha_inicial(pool: &SqlitePool) -> anyhow::Result<()> {
     tracing::info!("nenhuma campanha: criando \"Minha campanha\"");
     let campanha = uuid::Uuid::new_v4();
     sqlx::query(
-        "INSERT INTO projects (id, name, description, color, position, profile) \
-         VALUES (?, 'Minha campanha', 'Anotações e fichas da mesa', '#4f8cff', 1, 'dnd')",
+        "INSERT INTO campaigns (id, name, description, color, position) \
+         VALUES (?, 'Minha campanha', 'Anotações e fichas da mesa', '#4f8cff', 1)",
     )
     .bind(campanha)
     .execute(pool)
@@ -98,7 +98,7 @@ async fn garantir_campanha_inicial(pool: &SqlitePool) -> anyhow::Result<()> {
 
     // As colunas do livro que a campanha nova ganha ao ser criada pela API.
     for (posicao, nome) in hrpg_shared::DND_SECTION_NAMES.iter().enumerate() {
-        sqlx::query("INSERT INTO sections (id, project_id, name, position) VALUES (?, ?, ?, ?)")
+        sqlx::query("INSERT INTO sections (id, campaign_id, name, position) VALUES (?, ?, ?, ?)")
             .bind(uuid::Uuid::new_v4())
             .bind(campanha)
             .bind(nome)

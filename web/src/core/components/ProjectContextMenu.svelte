@@ -1,14 +1,14 @@
 <script lang="ts">
   import { store } from '../store.svelte.js';
   import Icon from './Icon.svelte';
-  import type { Project, ProjectProfile } from '../types';
+  import type { Campaign, CampaignProfile } from '../types';
 
   let {
     project,
     x,
     y,
     onclose,
-  }: { project: Project; x: number; y: number; onclose: () => void } = $props();
+  }: { project: Campaign; x: number; y: number; onclose: () => void } = $props();
 
   /** Dimensões aproximadas do menu, para mantê-lo dentro da viewport. */
   const MENU_WIDTH = 190;
@@ -21,7 +21,7 @@
   let confirmingRemove = $state(false);
 
   /** Move o projeto para outro perfil (ou o compartilha entre os dois). */
-  async function assignProfile(profile: ProjectProfile) {
+  async function assignProfile(profile: CampaignProfile) {
     await store.updateProject(project.id, { profile });
     onclose();
   }

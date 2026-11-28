@@ -4,9 +4,9 @@ mod checklist;
 mod comments;
 mod health;
 mod journal;
-mod projects;
+mod campaigns;
 mod sections;
-mod tasks;
+mod cards;
 mod uploads;
 
 // Só o modo sem `embed` serve os arquivos do disco.
@@ -29,28 +29,28 @@ pub fn router(state: AppState) -> Router {
     // Rotas de API protegidas pelo guard de token (quando APP_TOKEN está definido).
     let api = Router::new()
         .route(
-            "/projects",
-            get(projects::list_projects).post(projects::create_project),
+            "/campaigns",
+            get(campaigns::list_projects).post(campaigns::create_project),
         )
         .route(
-            "/projects/{project_id}",
-            get(projects::get_project)
-                .patch(projects::update_project)
-                .delete(projects::delete_project),
+            "/campaigns/{campaign_id}",
+            get(campaigns::get_project)
+                .patch(campaigns::update_project)
+                .delete(campaigns::delete_project),
         )
         .route(
-            "/projects/{project_id}/sections",
+            "/campaigns/{campaign_id}/sections",
             get(sections::list_sections).post(sections::create_section),
         )
         .route(
-            "/projects/{project_id}/tasks",
-            get(tasks::list_tasks).post(tasks::create_task),
+            "/campaigns/{campaign_id}/cards",
+            get(cards::list_tasks).post(cards::create_task),
         )
-        .route("/tasks", get(tasks::list_all_tasks))
+        .route("/cards", get(cards::list_all_tasks))
         .route("/categories", get(categories::list_categories))
         .route("/task-categories", get(categories::list_task_categories))
         .route(
-            "/projects/{project_id}/categories",
+            "/campaigns/{campaign_id}/categories",
             get(categories::list_project_categories).post(categories::create_category),
         )
         .route(
@@ -58,12 +58,12 @@ pub fn router(state: AppState) -> Router {
             patch(categories::update_category).delete(categories::delete_category),
         )
         .route(
-            "/tasks/{task_id}/categories/{category_id}",
+            "/cards/{card_id}/categories/{category_id}",
             axum::routing::put(categories::attach_category).delete(categories::detach_category),
         )
         .route("/checklist-items", get(checklist::list_all_checklist))
         .route(
-            "/projects/{project_id}/checklist-items",
+            "/campaigns/{campaign_id}/checklist-items",
             get(checklist::list_project_checklist),
         )
         .route(
@@ -71,17 +71,17 @@ pub fn router(state: AppState) -> Router {
             patch(sections::update_section).delete(sections::delete_section),
         )
         .route(
-            "/tasks/{task_id}",
-            get(tasks::get_task)
-                .patch(tasks::update_task)
-                .delete(tasks::delete_task),
+            "/cards/{card_id}",
+            get(cards::get_task)
+                .patch(cards::update_task)
+                .delete(cards::delete_task),
         )
         .route(
-            "/tasks/{task_id}/comments",
+            "/cards/{card_id}/comments",
             get(comments::list_comments).post(comments::create_comment),
         )
         .route(
-            "/tasks/{task_id}/checklist",
+            "/cards/{card_id}/checklist",
             get(checklist::list_checklist).post(checklist::create_checklist_item),
         )
         .route(

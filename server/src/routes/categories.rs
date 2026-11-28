@@ -2,7 +2,7 @@ use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::Json;
 use hrpg_shared::{
-    Action, Category, ChangeEvent, CreateCategory, Entity, TaskCategory, UpdateCategory,
+    Action, Category, ChangeEvent, CreateCategory, Entity, CardCategory, UpdateCategory,
 };
 use sqlx::{Sqlite, QueryBuilder};
 use uuid::Uuid;
@@ -15,13 +15,13 @@ const CATEGORY_COLORS: [&str; 8] = [
     "#4f8cff", "#22c55e", "#f59e0b", "#ef4444", "#a855f7", "#14b8a6", "#ec4899", "#eab308",
 ];
 
-const RETURNING: &str = "RETURNING id, project_id, name, color, created_at, updated_at";
+const RETURNING: &str = "RETURNING id, campaign_id, name, color, created_at, updated_at";
 
 /// Lista todas as categorias (a visão de cards mostra todas as campanhas).
 pub async fn list_categories(State(state): State<AppState>) -> AppResult<Json<Vec<Category>>> {
     let categories = sqlx::query_as::<_, Category>(
-        "SELECT id, project_id, name, color, created_at, updated_at \
-         FROM categories ORDER BY project_id, lower(name)",
+        "SELECT id, campaign_id, name, color, created_at, updated_at \
+         FROM categories ORDER BY campaign_id, lower(name)",
     )
     .fetch_all(&state.pool)
     .await?;
@@ -32,15 +32,15 @@ pub async fn list_categories(State(state): State<AppState>) -> AppResult<Json<Ve
 /// Lista as categorias de um projeto (ordem alfabética).
 pub async fn list_project_categories(
     State(state): State<AppState>,
-    Path(project_id): Path<Uuid>,
+    Path(campaign_id): Path<Uuid>,
 ) -> AppResult<Json<Vec<Category>>> {
-    super::ensure_project(&state.pool, project_id).await?;
+    super::ensure_project(&state.pool, campaign_id).await?;
 
     let categories = sqlx::query_as::<_, Category>(
-        "SELECT id, project_id, name, color, created_at, updated_at \
-         FROM categories WHERE project_id = $1 ORDER BY lower(name)",
+        "SELECT id, campaign_id, name, color, created_at, updated_at \
+         FROM categories WHERE campaign_id = $1 ORDER BY lower(name)",
     )
-    .bind(project_id)
+    .bind(campaign_id)
     .fetch_all(&state.pool)
     .await?;
 
@@ -50,10 +50,10 @@ pub async fn list_project_categories(
 /// Cria uma categoria no projeto.
 pub async fn create_category(
     State(state): State<AppState>,
-    Path(project_id): Path<Uuid>,
+    Path(campaign_id): Path<Uuid>,
     Json(payload): Json<CreateCategory>,
 ) -> AppResult<(StatusCode, Json<Category>)> {
-    super::ensure_project(&state.pool, project_id).await?;
+    super::ensure_project(&state.pool, campaign_id).await?;
 
     let name = payload.name.trim();
     if name.is_empty() {
@@ -62,15 +62,15 @@ pub async fn create_category(
 
     let color = match payload.color {
         Some(color) => color,
-        None => default_color(&state, project_id).await?,
+        None => default_color(&state, campaign_id).await?,
     };
 
     let category = sqlx::query_as::<_, Category>(
-        "INSERT INTO categories (id, project_id, name, color) VALUES ($1, $2, $3, $4) \
-         RETURNING id, project_id, name, color, created_at, updated_at",
+        "INSERT INTO categories (id, campaign_id, name, color) VALUES ($1, $2, $3, $4) \
+         RETURNING id, campaign_id, name, color, created_at, updated_at",
     )
     .bind(Uuid::new_v4())
-    .bind(project_id)
+    .bind(campaign_id)
     .bind(name)
     .bind(color)
     .fetch_one(&state.pool)
@@ -79,7 +79,7 @@ pub async fn create_category(
     state.publish(ChangeEvent::new(
         Entity::Category,
         Action::Created,
-        Some(project_id),
+        Some(campaign_id),
         category.id,
     ));
 
@@ -118,7 +118,7 @@ pub async fn update_category(
     state.publish(ChangeEvent::new(
         Entity::Category,
         Action::Updated,
-        Some(category.project_id),
+        Some(category.campaign_id),
         category.id,
     ));
 
@@ -130,8 +130,8 @@ pub async fn delete_category(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
 ) -> AppResult<StatusCode> {
-    let project_id =
-        sqlx::query_scalar::<_, Uuid>("DELETE FROM categories WHERE id = $1 RETURNING project_id")
+    let campaign_id =
+        sqlx::query_scalar::<_, Uuid>("DELETE FROM categories WHERE id = $1 RETURNING campaign_id")
             .bind(id)
             .fetch_optional(&state.pool)
             .await?
@@ -140,7 +140,7 @@ pub async fn delete_category(
     state.publish(ChangeEvent::new(
         Entity::Category,
         Action::Deleted,
-        Some(project_id),
+        Some(campaign_id),
         id,
     ));
 
@@ -150,9 +150,9 @@ pub async fn delete_category(
 /// Lista todas as associações card <-> categoria.
 pub async fn list_task_categories(
     State(state): State<AppState>,
-) -> AppResult<Json<Vec<TaskCategory>>> {
+) -> AppResult<Json<Vec<CardCategory>>> {
     let rows =
-        sqlx::query_as::<_, TaskCategory>("SELECT task_id, category_id FROM task_categories")
+        sqlx::query_as::<_, CardCategory>("SELECT card_id, category_id FROM card_categories")
             .fetch_all(&state.pool)
             .await?;
 
@@ -162,35 +162,35 @@ pub async fn list_task_categories(
 /// Aplica uma categoria a um card (idempotente).
 pub async fn attach_category(
     State(state): State<AppState>,
-    Path((task_id, category_id)): Path<(Uuid, Uuid)>,
+    Path((card_id, category_id)): Path<(Uuid, Uuid)>,
 ) -> AppResult<StatusCode> {
-    let project_id = super::project_of_task(&state.pool, task_id).await?;
+    let campaign_id = super::project_of_task(&state.pool, card_id).await?;
 
     let category_project =
-        sqlx::query_scalar::<_, Uuid>("SELECT project_id FROM categories WHERE id = $1")
+        sqlx::query_scalar::<_, Uuid>("SELECT campaign_id FROM categories WHERE id = $1")
             .bind(category_id)
             .fetch_optional(&state.pool)
             .await?;
 
-    if category_project != Some(project_id) {
+    if category_project != Some(campaign_id) {
         return Err(AppError::BadRequest(
             "categoria não pertence ao projeto do card".into(),
         ));
     }
 
     sqlx::query(
-        "INSERT INTO task_categories (task_id, category_id) VALUES ($1, $2) ON CONFLICT DO NOTHING",
+        "INSERT INTO card_categories (card_id, category_id) VALUES ($1, $2) ON CONFLICT DO NOTHING",
     )
-    .bind(task_id)
+    .bind(card_id)
     .bind(category_id)
     .execute(&state.pool)
     .await?;
 
     state.publish(ChangeEvent::new(
-        Entity::Task,
+        Entity::Card,
         Action::Updated,
-        Some(project_id),
-        task_id,
+        Some(campaign_id),
+        card_id,
     ));
 
     Ok(StatusCode::NO_CONTENT)
@@ -199,31 +199,31 @@ pub async fn attach_category(
 /// Remove a categoria de um card.
 pub async fn detach_category(
     State(state): State<AppState>,
-    Path((task_id, category_id)): Path<(Uuid, Uuid)>,
+    Path((card_id, category_id)): Path<(Uuid, Uuid)>,
 ) -> AppResult<StatusCode> {
-    let project_id = super::project_of_task(&state.pool, task_id).await?;
+    let campaign_id = super::project_of_task(&state.pool, card_id).await?;
 
-    sqlx::query("DELETE FROM task_categories WHERE task_id = $1 AND category_id = $2")
-        .bind(task_id)
+    sqlx::query("DELETE FROM card_categories WHERE card_id = $1 AND category_id = $2")
+        .bind(card_id)
         .bind(category_id)
         .execute(&state.pool)
         .await?;
 
     state.publish(ChangeEvent::new(
-        Entity::Task,
+        Entity::Card,
         Action::Updated,
-        Some(project_id),
-        task_id,
+        Some(campaign_id),
+        card_id,
     ));
 
     Ok(StatusCode::NO_CONTENT)
 }
 
 /// Cor padrão para uma nova categoria, escolhida em rodízio pela paleta.
-async fn default_color(state: &AppState, project_id: Uuid) -> AppResult<String> {
+async fn default_color(state: &AppState, campaign_id: Uuid) -> AppResult<String> {
     let count =
-        sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM categories WHERE project_id = $1")
-            .bind(project_id)
+        sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM categories WHERE campaign_id = $1")
+            .bind(campaign_id)
             .fetch_one(&state.pool)
             .await?;
     Ok(CATEGORY_COLORS[(count as usize) % CATEGORY_COLORS.len()].to_string())

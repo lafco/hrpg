@@ -1,8 +1,11 @@
--- Schema do kangen em SQLite.
+-- Schema do app em SQLite.
 --
--- Estado final das 70 migrações do Postgres, gerado por
--- `tools/pg2sqlite.py` a partir de `pg_dump --schema-only`. Aplicado pelo
--- `sqlx::migrate` no boot e registrado em `_sqlx_migrations`.
+-- Uma campanha tem colunas (`sections`) e cards (`cards`): o card é o habitante
+-- do acervo — NPC, encontro, local, região, item — e o que distingue um do
+-- outro é a coluna onde ele mora mais as tabelas próprias (`npc_sheets`,
+-- `encounter_monsters`, `characters`). Sessão e nota são `notes`, ligadas ao
+-- resto por `note_links`. Aplicado pelo `sqlx::migrate` no boot e registrado em
+-- `_sqlx_migrations`.
 --
 -- Diferenças em relação ao Postgres: uuid -> BLOB (é como o sqlx grava
 -- `Uuid`), timestamptz -> TEXT, jsonb e text[] -> TEXT (JSON), boolean ->
@@ -28,7 +31,7 @@ CREATE TABLE canvas_nodes (
     id BLOB NOT NULL,
     canvas_id BLOB NOT NULL,
     kind TEXT NOT NULL,
-    task_id BLOB,
+    card_id BLOB,
     text TEXT DEFAULT '' NOT NULL,
     color TEXT DEFAULT '' NOT NULL,
     x REAL DEFAULT 0 NOT NULL,
@@ -41,10 +44,10 @@ CREATE TABLE canvas_nodes (
     z REAL DEFAULT 0 NOT NULL,
     CONSTRAINT canvas_nodes_image_size CHECK (((kind <> 'image') OR ((width > (0)) AND (height > (0))))),
     CONSTRAINT canvas_nodes_image_url CHECK (((kind <> 'image') OR (image_url <> ''))),
-    CONSTRAINT canvas_nodes_kind CHECK ((((kind = 'card') AND (task_id IS NOT NULL)) OR ((kind IN ('note','image')) AND (task_id IS NULL)))),
+    CONSTRAINT canvas_nodes_kind CHECK ((((kind = 'card') AND (card_id IS NOT NULL)) OR ((kind IN ('note','image')) AND (card_id IS NULL)))),
     PRIMARY KEY (id),
     FOREIGN KEY (canvas_id) REFERENCES canvases(id) ON DELETE CASCADE,
-    FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE CASCADE
+    FOREIGN KEY (card_id) REFERENCES cards(id) ON DELETE CASCADE
 );
 
 CREATE TABLE canvas_strokes (
@@ -65,23 +68,21 @@ CREATE TABLE canvases (
     "position" REAL DEFAULT 0 NOT NULL,
     created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%f+00:00','now')) NOT NULL,
     updated_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%f+00:00','now')) NOT NULL,
-    profile TEXT DEFAULT 'me' NOT NULL,
-    project_id BLOB,
+    campaign_id BLOB,
     locked INTEGER DEFAULT 0 NOT NULL,
-    CONSTRAINT canvases_profile_check CHECK ((profile IN ('me','her','shared','dnd'))),
     PRIMARY KEY (id),
-    FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+    FOREIGN KEY (campaign_id) REFERENCES campaigns(id) ON DELETE CASCADE
 );
 
 CREATE TABLE categories (
     id BLOB NOT NULL,
-    project_id BLOB NOT NULL,
+    campaign_id BLOB NOT NULL,
     name TEXT NOT NULL,
     color TEXT DEFAULT '#4f8cff' NOT NULL,
     created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%f+00:00','now')) NOT NULL,
     updated_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%f+00:00','now')) NOT NULL,
     PRIMARY KEY (id),
-    FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+    FOREIGN KEY (campaign_id) REFERENCES campaigns(id) ON DELETE CASCADE
 );
 
 CREATE TABLE character_entries (
@@ -120,7 +121,7 @@ CREATE TABLE character_entries (
 
 CREATE TABLE characters (
     id BLOB NOT NULL,
-    campaign_id BLOB,
+    campaign_tag_id BLOB,
     name TEXT NOT NULL,
     class TEXT DEFAULT '' NOT NULL,
     level INTEGER DEFAULT 1 NOT NULL,
@@ -181,21 +182,21 @@ CREATE TABLE characters (
     CONSTRAINT characters_level_check CHECK (((level >= 1) AND (level <= 20))),
     PRIMARY KEY (id),
     FOREIGN KEY (background_id) REFERENCES dnd_backgrounds(id) ON DELETE SET NULL,
-    FOREIGN KEY (campaign_id) REFERENCES projects(id) ON DELETE SET NULL,
+    FOREIGN KEY (campaign_tag_id) REFERENCES campaigns(id) ON DELETE SET NULL,
     FOREIGN KEY (class_id) REFERENCES dnd_classes(id) ON DELETE SET NULL,
     FOREIGN KEY (species_id) REFERENCES dnd_species(id) ON DELETE SET NULL
 );
 
 CREATE TABLE checklist_items (
     id BLOB NOT NULL,
-    task_id BLOB NOT NULL,
+    card_id BLOB NOT NULL,
     content TEXT NOT NULL,
     done INTEGER DEFAULT 0 NOT NULL,
     "position" REAL DEFAULT 0 NOT NULL,
     created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%f+00:00','now')) NOT NULL,
     updated_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%f+00:00','now')) NOT NULL,
     PRIMARY KEY (id),
-    FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE CASCADE
+    FOREIGN KEY (card_id) REFERENCES cards(id) ON DELETE CASCADE
 );
 
 CREATE TABLE combatants (
@@ -244,18 +245,18 @@ CREATE TABLE combats (
     CONSTRAINT combats_round_check CHECK ((round >= 1)),
     CONSTRAINT combats_status_check CHECK ((status IN ('active','finished'))),
     PRIMARY KEY (id),
-    FOREIGN KEY (encounter_id) REFERENCES tasks(id) ON DELETE SET NULL,
-    FOREIGN KEY (session_id) REFERENCES journal_entries(id) ON DELETE SET NULL
+    FOREIGN KEY (encounter_id) REFERENCES cards(id) ON DELETE SET NULL,
+    FOREIGN KEY (session_id) REFERENCES notes(id) ON DELETE SET NULL
 );
 
 CREATE TABLE comments (
     id BLOB NOT NULL,
-    task_id BLOB NOT NULL,
+    card_id BLOB NOT NULL,
     body TEXT NOT NULL,
     created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%f+00:00','now')) NOT NULL,
     updated_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%f+00:00','now')) NOT NULL,
     PRIMARY KEY (id),
-    FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE CASCADE
+    FOREIGN KEY (card_id) REFERENCES cards(id) ON DELETE CASCADE
 );
 
 CREATE TABLE dnd_backgrounds (
@@ -400,7 +401,7 @@ CREATE TABLE dnd_species (
 
 CREATE TABLE encounter_monsters (
     id BLOB NOT NULL,
-    task_id BLOB NOT NULL,
+    card_id BLOB NOT NULL,
     monster_id BLOB NOT NULL,
     quantity INTEGER DEFAULT 1 NOT NULL,
     "position" REAL DEFAULT 0 NOT NULL,
@@ -408,12 +409,12 @@ CREATE TABLE encounter_monsters (
     updated_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%f+00:00','now')) NOT NULL,
     CONSTRAINT encounter_monsters_quantity_check CHECK ((quantity > 0)),
     PRIMARY KEY (id),
-    UNIQUE (task_id, monster_id),
+    UNIQUE (card_id, monster_id),
     FOREIGN KEY (monster_id) REFERENCES monsters(id) ON DELETE CASCADE,
-    FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE CASCADE
+    FOREIGN KEY (card_id) REFERENCES cards(id) ON DELETE CASCADE
 );
 
-CREATE TABLE journal_entries (
+CREATE TABLE notes (
     id BLOB NOT NULL,
     entry_date TEXT,
     "position" REAL DEFAULT 0 NOT NULL,
@@ -421,19 +422,19 @@ CREATE TABLE journal_entries (
     created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%f+00:00','now')) NOT NULL,
     updated_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%f+00:00','now')) NOT NULL,
     title TEXT DEFAULT '' NOT NULL,
-    project_id BLOB,
+    campaign_id BLOB,
     kind TEXT DEFAULT 'session' NOT NULL,
     archived INTEGER DEFAULT 0 NOT NULL,
     bookmarks TEXT DEFAULT '[]' NOT NULL,
-    CONSTRAINT journal_entries_kind_check CHECK ((kind IN ('session','note'))),
+    CONSTRAINT notes_kind_check CHECK ((kind IN ('session','note'))),
     PRIMARY KEY (id),
-    FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+    FOREIGN KEY (campaign_id) REFERENCES campaigns(id) ON DELETE CASCADE
 );
 
-CREATE TABLE journal_links (
+CREATE TABLE note_links (
     id BLOB NOT NULL,
-    entry_id BLOB NOT NULL,
-    task_id BLOB,
+    note_id BLOB NOT NULL,
+    card_id BLOB,
     character_id BLOB,
     created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%f+00:00','now')) NOT NULL,
     monster_id BLOB,
@@ -443,23 +444,23 @@ CREATE TABLE journal_links (
     species_id BLOB,
     background_id BLOB,
     feat_id BLOB,
-    CONSTRAINT journal_links_one_target CHECK ((((((((((((task_id IS NOT NULL)) + ((character_id IS NOT NULL))) + ((monster_id IS NOT NULL))) + ((spell_id IS NOT NULL))) + ((item_id IS NOT NULL))) + ((class_id IS NOT NULL))) + ((species_id IS NOT NULL))) + ((background_id IS NOT NULL))) + ((feat_id IS NOT NULL))) = 1)),
+    CONSTRAINT note_links_one_target CHECK ((((((((((((card_id IS NOT NULL)) + ((character_id IS NOT NULL))) + ((monster_id IS NOT NULL))) + ((spell_id IS NOT NULL))) + ((item_id IS NOT NULL))) + ((class_id IS NOT NULL))) + ((species_id IS NOT NULL))) + ((background_id IS NOT NULL))) + ((feat_id IS NOT NULL))) = 1)),
     PRIMARY KEY (id),
     FOREIGN KEY (background_id) REFERENCES dnd_backgrounds(id) ON DELETE CASCADE,
     FOREIGN KEY (character_id) REFERENCES characters(id) ON DELETE CASCADE,
     FOREIGN KEY (class_id) REFERENCES dnd_classes(id) ON DELETE CASCADE,
-    FOREIGN KEY (entry_id) REFERENCES journal_entries(id) ON DELETE CASCADE,
+    FOREIGN KEY (note_id) REFERENCES notes(id) ON DELETE CASCADE,
     FOREIGN KEY (feat_id) REFERENCES dnd_feats(id) ON DELETE CASCADE,
     FOREIGN KEY (item_id) REFERENCES dnd_items(id) ON DELETE CASCADE,
     FOREIGN KEY (monster_id) REFERENCES monsters(id) ON DELETE CASCADE,
     FOREIGN KEY (species_id) REFERENCES dnd_species(id) ON DELETE CASCADE,
     FOREIGN KEY (spell_id) REFERENCES spells(id) ON DELETE CASCADE,
-    FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE CASCADE
+    FOREIGN KEY (card_id) REFERENCES cards(id) ON DELETE CASCADE
 );
 
 CREATE TABLE loot_items (
     id BLOB NOT NULL,
-    task_id BLOB NOT NULL,
+    card_id BLOB NOT NULL,
     item_id BLOB NOT NULL,
     quantity INTEGER DEFAULT 1 NOT NULL,
     "position" REAL DEFAULT 0 NOT NULL,
@@ -467,9 +468,9 @@ CREATE TABLE loot_items (
     updated_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%f+00:00','now')) NOT NULL,
     CONSTRAINT loot_items_quantity_check CHECK ((quantity > 0)),
     PRIMARY KEY (id),
-    UNIQUE (task_id, item_id),
+    UNIQUE (card_id, item_id),
     FOREIGN KEY (item_id) REFERENCES dnd_items(id) ON DELETE CASCADE,
-    FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE CASCADE
+    FOREIGN KEY (card_id) REFERENCES cards(id) ON DELETE CASCADE
 );
 
 CREATE TABLE monster_spells (
@@ -490,7 +491,7 @@ CREATE TABLE monster_spells (
 
 CREATE TABLE monsters (
     id BLOB NOT NULL,
-    project_id BLOB,
+    campaign_tag_id BLOB,
     name TEXT NOT NULL,
     size TEXT DEFAULT '' NOT NULL,
     kind TEXT DEFAULT '' NOT NULL,
@@ -547,7 +548,7 @@ CREATE TABLE monsters (
     updated_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%f+00:00','now')) NOT NULL,
     ac_note TEXT DEFAULT '' NOT NULL,
     PRIMARY KEY (id),
-    FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+    FOREIGN KEY (campaign_tag_id) REFERENCES campaigns(id) ON DELETE CASCADE
 );
 
 CREATE TABLE npc_sheet_spells (
@@ -566,7 +567,7 @@ CREATE TABLE npc_sheet_spells (
 
 CREATE TABLE npc_sheets (
     id BLOB NOT NULL,
-    task_id BLOB NOT NULL,
+    card_id BLOB NOT NULL,
     alias TEXT DEFAULT '' NOT NULL,
     portrait_url TEXT DEFAULT '' NOT NULL,
     color TEXT DEFAULT '' NOT NULL,
@@ -591,57 +592,16 @@ CREATE TABLE npc_sheets (
     CONSTRAINT npc_sheets_class_level_check CHECK (((class_level IS NULL) OR ((class_level >= 1) AND (class_level <= 20)))),
     CONSTRAINT npc_sheets_status_check CHECK ((status IN ('alive','dead','missing'))),
     PRIMARY KEY (id),
-    UNIQUE (task_id),
+    UNIQUE (card_id),
     FOREIGN KEY (class_id) REFERENCES dnd_classes(id) ON DELETE SET NULL,
-    FOREIGN KEY (faction_id) REFERENCES tasks(id) ON DELETE SET NULL,
+    FOREIGN KEY (faction_id) REFERENCES cards(id) ON DELETE SET NULL,
     FOREIGN KEY (monster_id) REFERENCES monsters(id) ON DELETE SET NULL,
-    FOREIGN KEY (place_id) REFERENCES tasks(id) ON DELETE SET NULL,
+    FOREIGN KEY (place_id) REFERENCES cards(id) ON DELETE SET NULL,
     FOREIGN KEY (species_id) REFERENCES dnd_species(id) ON DELETE SET NULL,
-    FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE CASCADE
+    FOREIGN KEY (card_id) REFERENCES cards(id) ON DELETE CASCADE
 );
 
-CREATE TABLE planta_cultivos (
-    id BLOB NOT NULL,
-    planta_id BLOB NOT NULL,
-    fase_id BLOB NOT NULL,
-    title TEXT NOT NULL,
-    notes TEXT DEFAULT '' NOT NULL,
-    offset_days INTEGER DEFAULT 0 NOT NULL,
-    recurrence_interval INTEGER DEFAULT 1 NOT NULL,
-    "position" INTEGER DEFAULT 0 NOT NULL,
-    created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%f+00:00','now')) NOT NULL,
-    updated_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%f+00:00','now')) NOT NULL,
-    recurrence_count INTEGER DEFAULT 1 NOT NULL,
-    PRIMARY KEY (id),
-    FOREIGN KEY (fase_id) REFERENCES planta_fases(id) ON DELETE CASCADE,
-    FOREIGN KEY (planta_id) REFERENCES plantas(id) ON DELETE CASCADE
-);
-
-CREATE TABLE planta_fases (
-    id BLOB NOT NULL,
-    planta_id BLOB NOT NULL,
-    name TEXT NOT NULL,
-    "position" INTEGER DEFAULT 0 NOT NULL,
-    created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%f+00:00','now')) NOT NULL,
-    updated_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%f+00:00','now')) NOT NULL,
-    PRIMARY KEY (id),
-    FOREIGN KEY (planta_id) REFERENCES plantas(id) ON DELETE CASCADE
-);
-
-CREATE TABLE plantas (
-    id BLOB NOT NULL,
-    name TEXT NOT NULL,
-    start_date TEXT,
-    archived INTEGER DEFAULT 0 NOT NULL,
-    "position" REAL DEFAULT 0 NOT NULL,
-    created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%f+00:00','now')) NOT NULL,
-    updated_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%f+00:00','now')) NOT NULL,
-    current_fase_id BLOB,
-    PRIMARY KEY (id),
-    FOREIGN KEY (current_fase_id) REFERENCES planta_fases(id) ON DELETE SET NULL
-);
-
-CREATE TABLE projects (
+CREATE TABLE campaigns (
     id BLOB NOT NULL,
     name TEXT NOT NULL,
     description TEXT DEFAULT '' NOT NULL,
@@ -650,28 +610,26 @@ CREATE TABLE projects (
     created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%f+00:00','now')) NOT NULL,
     updated_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%f+00:00','now')) NOT NULL,
     color TEXT DEFAULT '#4f8cff' NOT NULL,
-    is_journal INTEGER DEFAULT 0 NOT NULL,
-    profile TEXT DEFAULT 'me' NOT NULL,
+    is_notes INTEGER DEFAULT 0 NOT NULL,
     show_catalogs INTEGER DEFAULT 1 NOT NULL,
     is_mesa INTEGER DEFAULT 0 NOT NULL,
-    CONSTRAINT projects_profile_check CHECK ((profile IN ('me','her','shared','dnd'))),
     PRIMARY KEY (id)
 );
 
 CREATE TABLE sections (
     id BLOB NOT NULL,
-    project_id BLOB NOT NULL,
+    campaign_id BLOB NOT NULL,
     name TEXT NOT NULL,
     "position" REAL DEFAULT 0 NOT NULL,
     created_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%f+00:00','now')) NOT NULL,
     updated_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%f+00:00','now')) NOT NULL,
     PRIMARY KEY (id),
-    FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+    FOREIGN KEY (campaign_id) REFERENCES campaigns(id) ON DELETE CASCADE
 );
 
 CREATE TABLE spells (
     id BLOB NOT NULL,
-    project_id BLOB,
+    campaign_tag_id BLOB,
     name TEXT NOT NULL,
     source TEXT DEFAULT '' NOT NULL,
     source_page INTEGER,
@@ -703,20 +661,20 @@ CREATE TABLE spells (
     CONSTRAINT spells_level_check CHECK (((level >= 0) AND (level <= 9))),
     CONSTRAINT spells_school_check CHECK ((school IN ('','A','C','D','E','I','N','T','V'))),
     PRIMARY KEY (id),
-    FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE
+    FOREIGN KEY (campaign_tag_id) REFERENCES campaigns(id) ON DELETE CASCADE
 );
 
-CREATE TABLE task_categories (
-    task_id BLOB NOT NULL,
+CREATE TABLE card_categories (
+    card_id BLOB NOT NULL,
     category_id BLOB NOT NULL,
-    PRIMARY KEY (task_id, category_id),
+    PRIMARY KEY (card_id, category_id),
     FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE CASCADE,
-    FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE CASCADE
+    FOREIGN KEY (card_id) REFERENCES cards(id) ON DELETE CASCADE
 );
 
-CREATE TABLE tasks (
+CREATE TABLE cards (
     id BLOB NOT NULL,
-    project_id BLOB NOT NULL,
+    campaign_id BLOB NOT NULL,
     section_id BLOB,
     title TEXT NOT NULL,
     notes TEXT DEFAULT '' NOT NULL,
@@ -727,32 +685,28 @@ CREATE TABLE tasks (
     updated_at TEXT DEFAULT (strftime('%Y-%m-%dT%H:%M:%f+00:00','now')) NOT NULL,
     recurrence_freq TEXT,
     recurrence_interval INTEGER DEFAULT 1 NOT NULL,
-    parent_id BLOB,
+    parent_card_id BLOB,
     due_position REAL DEFAULT 0 NOT NULL,
     done_position REAL DEFAULT 0 NOT NULL,
-    plant_id BLOB,
-    plant_fase_id BLOB,
-    plant_origin TEXT DEFAULT 'cuidado' NOT NULL,
-    cultivo_item_id BLOB,
     monster_count INTEGER DEFAULT 0 NOT NULL,
     loot_gold INTEGER DEFAULT 0 NOT NULL,
     loot_count INTEGER DEFAULT 0 NOT NULL,
     place_id BLOB,
     encounter_summary TEXT DEFAULT '' NOT NULL,
-    campaign_id BLOB,
-    CONSTRAINT tasks_loot_count_check CHECK ((loot_count >= 0)),
-    CONSTRAINT tasks_loot_gold_check CHECK ((loot_gold >= 0)),
-    CONSTRAINT tasks_monster_count_check CHECK ((monster_count >= 0)),
-    CONSTRAINT tasks_recurrence_freq_check CHECK (((recurrence_freq IS NULL) OR (recurrence_freq IN ('daily','weekly','monthly','yearly')))),
-    CONSTRAINT tasks_recurrence_interval_check CHECK ((recurrence_interval >= 1)),
+    -- Etiqueta: a campanha a que o card se refere (o encontro guardado no
+    -- acervo da Mesa pertence a uma campanha). `campaign_id` acima é o board
+    -- onde o card mora.
+    campaign_tag_id BLOB,
+    CONSTRAINT cards_loot_count_check CHECK ((loot_count >= 0)),
+    CONSTRAINT cards_loot_gold_check CHECK ((loot_gold >= 0)),
+    CONSTRAINT cards_monster_count_check CHECK ((monster_count >= 0)),
+    CONSTRAINT cards_recurrence_freq_check CHECK (((recurrence_freq IS NULL) OR (recurrence_freq IN ('daily','weekly','monthly','yearly')))),
+    CONSTRAINT cards_recurrence_interval_check CHECK ((recurrence_interval >= 1)),
     PRIMARY KEY (id),
-    FOREIGN KEY (campaign_id) REFERENCES projects(id) ON DELETE SET NULL,
-    FOREIGN KEY (cultivo_item_id) REFERENCES planta_cultivos(id) ON DELETE SET NULL,
-    FOREIGN KEY (parent_id) REFERENCES tasks(id) ON DELETE CASCADE,
-    FOREIGN KEY (place_id) REFERENCES tasks(id) ON DELETE SET NULL,
-    FOREIGN KEY (plant_fase_id) REFERENCES planta_fases(id) ON DELETE SET NULL,
-    FOREIGN KEY (plant_id) REFERENCES plantas(id) ON DELETE CASCADE,
-    FOREIGN KEY (project_id) REFERENCES projects(id) ON DELETE CASCADE,
+    FOREIGN KEY (campaign_tag_id) REFERENCES campaigns(id) ON DELETE SET NULL,
+    FOREIGN KEY (parent_card_id) REFERENCES cards(id) ON DELETE CASCADE,
+    FOREIGN KEY (place_id) REFERENCES cards(id) ON DELETE SET NULL,
+    FOREIGN KEY (campaign_id) REFERENCES campaigns(id) ON DELETE CASCADE,
     FOREIGN KEY (section_id) REFERENCES sections(id) ON DELETE SET NULL
 );
 
@@ -762,97 +716,89 @@ CREATE TABLE meta (
     PRIMARY KEY (key)
 );
 
-CREATE INDEX canvas_edges_canvas_idx ON canvas_edges (canvas_id);
-CREATE UNIQUE INDEX canvas_edges_unique ON canvas_edges (canvas_id, from_node_id, to_node_id);
-CREATE INDEX canvas_nodes_canvas_idx ON canvas_nodes (canvas_id);
-CREATE INDEX canvas_nodes_canvas_z_idx ON canvas_nodes (canvas_id, z);
-CREATE INDEX canvas_strokes_canvas_idx ON canvas_strokes (canvas_id);
-CREATE INDEX canvases_profile_idx ON canvases (profile, "position");
-CREATE INDEX canvases_project_idx ON canvases (project_id, "position");
-CREATE INDEX categories_project_idx ON categories (project_id);
-CREATE UNIQUE INDEX categories_project_name_key ON categories (project_id, lower(name));
-CREATE INDEX character_entries_character_idx ON character_entries (character_id, kind, "position");
-CREATE INDEX character_entries_feat_idx ON character_entries (feat_id) WHERE (feat_id IS NOT NULL);
-CREATE INDEX character_entries_item_idx ON character_entries (item_id) WHERE (item_id IS NOT NULL);
-CREATE UNIQUE INDEX character_entries_origin_key_idx ON character_entries (character_id, origin_key) WHERE (origin_key IS NOT NULL);
-CREATE INDEX character_entries_species_idx ON character_entries (species_id) WHERE (species_id IS NOT NULL);
-CREATE INDEX character_entries_spell_idx ON character_entries (spell_id) WHERE (spell_id IS NOT NULL);
-CREATE INDEX characters_background_idx ON characters (background_id) WHERE (background_id IS NOT NULL);
-CREATE INDEX characters_campaign_idx ON characters (campaign_id, archived, "position");
-CREATE INDEX characters_class_idx ON characters (class_id) WHERE (class_id IS NOT NULL);
-CREATE INDEX characters_species_idx ON characters (species_id) WHERE (species_id IS NOT NULL);
-CREATE INDEX checklist_items_task_idx ON checklist_items (task_id, "position");
-CREATE INDEX combatants_character_idx ON combatants (character_id);
-CREATE INDEX combatants_combat_idx ON combatants (combat_id, "position");
-CREATE UNIQUE INDEX combats_one_active_idx ON combats (status) WHERE (status = 'active');
-CREATE INDEX comments_task_idx ON comments (task_id, created_at);
-CREATE INDEX dnd_backgrounds_name_lower_idx ON dnd_backgrounds (lower(name));
-CREATE UNIQUE INDEX dnd_backgrounds_source_name_idx ON dnd_backgrounds (source, name);
-CREATE INDEX dnd_classes_name_lower_idx ON dnd_classes (lower(name));
-CREATE UNIQUE INDEX dnd_classes_source_name_idx ON dnd_classes (source, name);
+CREATE INDEX canvas_edges_canvas_id_idx ON canvas_edges (canvas_id);
+CREATE UNIQUE INDEX canvas_edges_canvas_id_from_node_id_key ON canvas_edges (canvas_id, from_node_id, to_node_id);
+CREATE INDEX canvas_nodes_canvas_id_idx ON canvas_nodes (canvas_id);
+CREATE INDEX canvas_nodes_canvas_id_z_idx ON canvas_nodes (canvas_id, z);
+CREATE INDEX canvas_strokes_canvas_id_idx ON canvas_strokes (canvas_id);
+CREATE INDEX canvases_campaign_id_position_idx ON canvases (campaign_id, "position");
+CREATE INDEX categories_campaign_id_idx ON categories (campaign_id);
+CREATE UNIQUE INDEX categories_campaign_id_lower_key ON categories (campaign_id, lower(name));
+CREATE INDEX character_entries_character_id_kind_idx ON character_entries (character_id, kind, "position");
+CREATE INDEX character_entries_feat_id_idx ON character_entries (feat_id) WHERE (feat_id IS NOT NULL);
+CREATE INDEX character_entries_item_id_idx ON character_entries (item_id) WHERE (item_id IS NOT NULL);
+CREATE UNIQUE INDEX character_entries_character_id_origin_key_origin_key_key ON character_entries (character_id, origin_key) WHERE (origin_key IS NOT NULL);
+CREATE INDEX character_entries_species_id_idx ON character_entries (species_id) WHERE (species_id IS NOT NULL);
+CREATE INDEX character_entries_spell_id_idx ON character_entries (spell_id) WHERE (spell_id IS NOT NULL);
+CREATE INDEX characters_background_id_idx ON characters (background_id) WHERE (background_id IS NOT NULL);
+CREATE INDEX characters_campaign_tag_id_archived_idx ON characters (campaign_tag_id, archived, "position");
+CREATE INDEX characters_class_id_idx ON characters (class_id) WHERE (class_id IS NOT NULL);
+CREATE INDEX characters_species_id_idx ON characters (species_id) WHERE (species_id IS NOT NULL);
+CREATE INDEX checklist_items_card_id_position_idx ON checklist_items (card_id, "position");
+CREATE INDEX combatants_character_id_idx ON combatants (character_id);
+CREATE INDEX combatants_combat_id_position_idx ON combatants (combat_id, "position");
+CREATE UNIQUE INDEX combats_status_key ON combats (status) WHERE (status = 'active');
+CREATE INDEX comments_card_id_created_at_idx ON comments (card_id, created_at);
+CREATE INDEX dnd_backgrounds_lower_name_idx ON dnd_backgrounds (lower(name));
+CREATE UNIQUE INDEX dnd_backgrounds_source_name_key ON dnd_backgrounds (source, name);
+CREATE INDEX dnd_classes_lower_name_idx ON dnd_classes (lower(name));
+CREATE UNIQUE INDEX dnd_classes_source_name_key ON dnd_classes (source, name);
 CREATE INDEX dnd_feats_category_idx ON dnd_feats (category);
-CREATE INDEX dnd_feats_name_lower_idx ON dnd_feats (lower(name));
-CREATE UNIQUE INDEX dnd_feats_source_name_idx ON dnd_feats (source, name);
+CREATE INDEX dnd_feats_lower_name_idx ON dnd_feats (lower(name));
+CREATE UNIQUE INDEX dnd_feats_source_name_key ON dnd_feats (source, name);
 CREATE INDEX dnd_items_kind_idx ON dnd_items (kind);
-CREATE INDEX dnd_items_name_lower_idx ON dnd_items (lower(name));
-CREATE UNIQUE INDEX dnd_items_one_per_name_idx ON dnd_items (lower(name));
+CREATE INDEX dnd_items_lower_name_idx ON dnd_items (lower(name));
+CREATE UNIQUE INDEX dnd_items_lower_name_key ON dnd_items (lower(name));
 CREATE INDEX dnd_items_rarity_idx ON dnd_items (rarity);
-CREATE UNIQUE INDEX dnd_items_source_name_idx ON dnd_items (source, name);
-CREATE INDEX dnd_items_type_idx ON dnd_items (item_type);
-CREATE INDEX dnd_species_name_lower_idx ON dnd_species (lower(name));
-CREATE UNIQUE INDEX dnd_species_source_name_idx ON dnd_species (source, name);
-CREATE INDEX encounter_monsters_task_idx ON encounter_monsters (task_id, "position");
-CREATE INDEX journal_entries_date_idx ON journal_entries (entry_date, "position");
-CREATE INDEX journal_entries_kind_idx ON journal_entries (project_id, kind);
-CREATE INDEX journal_entries_project_idx ON journal_entries (project_id, "position", created_at);
-CREATE UNIQUE INDEX journal_links_background_unique ON journal_links (entry_id, background_id) WHERE (background_id IS NOT NULL);
-CREATE UNIQUE INDEX journal_links_character_unique ON journal_links (entry_id, character_id) WHERE (character_id IS NOT NULL);
-CREATE UNIQUE INDEX journal_links_class_unique ON journal_links (entry_id, class_id) WHERE (class_id IS NOT NULL);
-CREATE INDEX journal_links_entry_idx ON journal_links (entry_id, created_at);
-CREATE UNIQUE INDEX journal_links_feat_unique ON journal_links (entry_id, feat_id) WHERE (feat_id IS NOT NULL);
-CREATE UNIQUE INDEX journal_links_item_unique ON journal_links (entry_id, item_id) WHERE (item_id IS NOT NULL);
-CREATE UNIQUE INDEX journal_links_monster_unique ON journal_links (entry_id, monster_id) WHERE (monster_id IS NOT NULL);
-CREATE UNIQUE INDEX journal_links_species_unique ON journal_links (entry_id, species_id) WHERE (species_id IS NOT NULL);
-CREATE UNIQUE INDEX journal_links_spell_unique ON journal_links (entry_id, spell_id) WHERE (spell_id IS NOT NULL);
-CREATE UNIQUE INDEX journal_links_task_unique ON journal_links (entry_id, task_id) WHERE (task_id IS NOT NULL);
-CREATE INDEX loot_items_item_idx ON loot_items (item_id);
-CREATE INDEX loot_items_task_idx ON loot_items (task_id, "position");
-CREATE INDEX monster_spells_monster_idx ON monster_spells (monster_id, "position");
-CREATE INDEX monster_spells_spell_idx ON monster_spells (spell_id);
-CREATE INDEX monsters_cr_idx ON monsters (cr_value);
-CREATE UNIQUE INDEX monsters_global_name_idx ON monsters (source, name) WHERE (project_id IS NULL);
+CREATE UNIQUE INDEX dnd_items_source_name_key ON dnd_items (source, name);
+CREATE INDEX dnd_items_item_type_idx ON dnd_items (item_type);
+CREATE INDEX dnd_species_lower_name_idx ON dnd_species (lower(name));
+CREATE UNIQUE INDEX dnd_species_source_name_key ON dnd_species (source, name);
+CREATE INDEX encounter_monsters_card_id_position_idx ON encounter_monsters (card_id, "position");
+CREATE INDEX notes_entry_date_position_idx ON notes (entry_date, "position");
+CREATE INDEX notes_campaign_id_kind_idx ON notes (campaign_id, kind);
+CREATE INDEX notes_campaign_id_position_idx ON notes (campaign_id, "position", created_at);
+CREATE UNIQUE INDEX note_links_note_id_background_id_background_id_key ON note_links (note_id, background_id) WHERE (background_id IS NOT NULL);
+CREATE UNIQUE INDEX note_links_note_id_character_id_character_id_key ON note_links (note_id, character_id) WHERE (character_id IS NOT NULL);
+CREATE UNIQUE INDEX note_links_note_id_class_id_class_id_key ON note_links (note_id, class_id) WHERE (class_id IS NOT NULL);
+CREATE INDEX note_links_note_id_created_at_idx ON note_links (note_id, created_at);
+CREATE UNIQUE INDEX note_links_note_id_feat_id_feat_id_key ON note_links (note_id, feat_id) WHERE (feat_id IS NOT NULL);
+CREATE UNIQUE INDEX note_links_note_id_item_id_item_id_key ON note_links (note_id, item_id) WHERE (item_id IS NOT NULL);
+CREATE UNIQUE INDEX note_links_note_id_monster_id_monster_id_key ON note_links (note_id, monster_id) WHERE (monster_id IS NOT NULL);
+CREATE UNIQUE INDEX note_links_note_id_species_id_species_id_key ON note_links (note_id, species_id) WHERE (species_id IS NOT NULL);
+CREATE UNIQUE INDEX note_links_note_id_spell_id_spell_id_key ON note_links (note_id, spell_id) WHERE (spell_id IS NOT NULL);
+CREATE UNIQUE INDEX note_links_note_id_card_id_card_id_key ON note_links (note_id, card_id) WHERE (card_id IS NOT NULL);
+CREATE INDEX loot_items_item_id_idx ON loot_items (item_id);
+CREATE INDEX loot_items_card_id_position_idx ON loot_items (card_id, "position");
+CREATE INDEX monster_spells_monster_id_position_idx ON monster_spells (monster_id, "position");
+CREATE INDEX monster_spells_spell_id_idx ON monster_spells (spell_id);
+CREATE INDEX monsters_cr_value_idx ON monsters (cr_value);
+CREATE UNIQUE INDEX monsters_source_name_key ON monsters (source, name) WHERE (campaign_tag_id IS NULL);
 CREATE INDEX monsters_kind_idx ON monsters (kind);
-CREATE INDEX monsters_name_lower_idx ON monsters (lower(name));
-CREATE INDEX monsters_project_idx ON monsters (project_id, archived, "position");
-CREATE INDEX npc_sheet_spells_sheet_idx ON npc_sheet_spells (npc_sheet_id, "position");
-CREATE INDEX npc_sheet_spells_spell_idx ON npc_sheet_spells (spell_id);
-CREATE INDEX npc_sheets_class_idx ON npc_sheets (class_id);
-CREATE INDEX npc_sheets_faction_idx ON npc_sheets (faction_id);
-CREATE INDEX npc_sheets_place_idx ON npc_sheets (place_id);
-CREATE INDEX npc_sheets_species_idx ON npc_sheets (species_id);
-CREATE INDEX npc_sheets_task_idx ON npc_sheets (task_id);
-CREATE INDEX planta_cultivos_planta_idx ON planta_cultivos (planta_id);
-CREATE INDEX planta_fases_planta_idx ON planta_fases (planta_id);
-CREATE INDEX plantas_current_fase_idx ON plantas (current_fase_id);
-CREATE INDEX plantas_position_idx ON plantas ("position");
-CREATE UNIQUE INDEX projects_journal_unique ON projects (is_journal) WHERE is_journal;
-CREATE UNIQUE INDEX projects_mesa_unique ON projects (is_mesa) WHERE is_mesa;
-CREATE INDEX projects_profile_idx ON projects (profile);
-CREATE INDEX sections_project_position_idx ON sections (project_id, "position");
-CREATE UNIQUE INDEX spells_global_name_idx ON spells (source, name) WHERE (project_id IS NULL);
-CREATE UNIQUE INDEX spells_global_one_per_name_idx ON spells (lower(name)) WHERE (project_id IS NULL);
+CREATE INDEX monsters_lower_name_idx ON monsters (lower(name));
+CREATE INDEX monsters_campaign_tag_id_archived_idx ON monsters (campaign_tag_id, archived, "position");
+CREATE INDEX npc_sheet_spells_npc_sheet_id_position_idx ON npc_sheet_spells (npc_sheet_id, "position");
+CREATE INDEX npc_sheet_spells_spell_id_idx ON npc_sheet_spells (spell_id);
+CREATE INDEX npc_sheets_class_id_idx ON npc_sheets (class_id);
+CREATE INDEX npc_sheets_faction_id_idx ON npc_sheets (faction_id);
+CREATE INDEX npc_sheets_place_id_idx ON npc_sheets (place_id);
+CREATE INDEX npc_sheets_species_id_idx ON npc_sheets (species_id);
+CREATE INDEX npc_sheets_card_id_idx ON npc_sheets (card_id);
+CREATE UNIQUE INDEX campaigns_is_notes_key ON campaigns (is_notes) WHERE is_notes;
+CREATE UNIQUE INDEX campaigns_is_mesa_key ON campaigns (is_mesa) WHERE is_mesa;
+CREATE INDEX sections_campaign_id_position_idx ON sections (campaign_id, "position");
+CREATE UNIQUE INDEX spells_source_name_key ON spells (source, name) WHERE (campaign_tag_id IS NULL);
+CREATE UNIQUE INDEX spells_lower_name_key ON spells (lower(name)) WHERE (campaign_tag_id IS NULL);
 CREATE INDEX spells_level_idx ON spells (level);
-CREATE INDEX spells_name_lower_idx ON spells (lower(name));
-CREATE INDEX spells_project_idx ON spells (project_id, archived, "position");
+CREATE INDEX spells_lower_name_idx ON spells (lower(name));
+CREATE INDEX spells_campaign_tag_id_archived_idx ON spells (campaign_tag_id, archived, "position");
 CREATE INDEX spells_school_idx ON spells (school);
-CREATE INDEX task_categories_category_idx ON task_categories (category_id);
-CREATE INDEX tasks_campaign_idx ON tasks (campaign_id);
-CREATE INDEX tasks_cultivo_item_idx ON tasks (cultivo_item_id);
-CREATE INDEX tasks_done_position_idx ON tasks (project_id, done_position) WHERE completed;
-CREATE INDEX tasks_due_position_idx ON tasks (due_date, due_position);
-CREATE INDEX tasks_parent_idx ON tasks (parent_id);
-CREATE INDEX tasks_place_idx ON tasks (place_id);
-CREATE INDEX tasks_plant_idx ON tasks (plant_id);
-CREATE INDEX tasks_project_idx ON tasks (project_id);
-CREATE INDEX tasks_recurrence_idx ON tasks (recurrence_freq) WHERE (recurrence_freq IS NOT NULL);
-CREATE INDEX tasks_section_position_idx ON tasks (section_id, "position");
+CREATE INDEX card_categories_category_id_idx ON card_categories (category_id);
+CREATE INDEX cards_campaign_id_idx ON cards (campaign_id);
+CREATE INDEX cards_campaign_id_done_position_idx ON cards (campaign_id, done_position) WHERE completed;
+CREATE INDEX cards_due_date_due_position_idx ON cards (due_date, due_position);
+CREATE INDEX cards_parent_card_id_idx ON cards (parent_card_id);
+CREATE INDEX cards_place_id_idx ON cards (place_id);
+CREATE INDEX cards_campaign_id_idx_2 ON cards (campaign_id);
+CREATE INDEX cards_recurrence_freq_idx ON cards (recurrence_freq) WHERE (recurrence_freq IS NOT NULL);
+CREATE INDEX cards_section_id_position_idx ON cards (section_id, "position");

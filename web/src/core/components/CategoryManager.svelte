@@ -3,7 +3,7 @@
   import Icon from './Icon.svelte';
 
   const project = $derived(
-    store.projects.find((p) => p.id === store.categoryManagerProjectId) ?? null,
+    store.campaigns.find((p) => p.id === store.categoryManagerProjectId) ?? null,
   );
   const categories = $derived(project ? store.categoriesForProject(project.id) : []);
 

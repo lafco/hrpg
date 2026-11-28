@@ -241,7 +241,7 @@
   }
 
   function selectCalendarCard(card: HTMLElement | undefined): void {
-    const id = card?.dataset.taskId;
+    const id = card?.dataset.cardId;
     if (id) store.selectTask(id);
   }
 
@@ -254,7 +254,7 @@
     if (columns.length === 0) return;
 
     let col = columns.findIndex((cards) =>
-      cards.some((card) => card.dataset.taskId === store.selectedTaskId),
+      cards.some((card) => card.dataset.cardId === store.selectedTaskId),
     );
 
     // Sem seleção (ou seleção fora do período visível): começa no primeiro card.
@@ -266,7 +266,7 @@
     }
 
     let row = columns[col].findIndex(
-      (card) => card.dataset.taskId === store.selectedTaskId,
+      (card) => card.dataset.cardId === store.selectedTaskId,
     );
 
     if (dCol !== 0) {
@@ -447,7 +447,7 @@
 
   function selectedTask() {
     return (
-      store.tasks.find((t) => t.id === store.selectedTaskId) ??
+      store.cards.find((t) => t.id === store.selectedTaskId) ??
       store.visibleCalendarTasks.find((t) => t.id === store.selectedTaskId) ??
       null
     );
@@ -489,7 +489,7 @@
       store.showCanvas ||
       store.showPlantas ||
       store.view !== 'board' ||
-      store.selectedProject?.is_journal
+      store.selectedProject?.is_notes
     ) {
       store.goToBoard();
       setTimeout(() => document.getElementById('task-search')?.focus(), 0);
@@ -503,19 +503,19 @@
    * projeto interno da Mesa fica fora: o board dele não existe (só as abas).
    */
   function switchProject(dir: number): void {
-    const projects = store.visibleProjects.filter((p) => !p.is_journal && !p.is_mesa);
-    if (projects.length === 0) return;
-    const current = projects.findIndex((p) => p.id === store.selectedProjectId);
+    const campaigns = store.visibleProjects.filter((p) => !p.is_notes && !p.is_mesa);
+    if (campaigns.length === 0) return;
+    const current = campaigns.findIndex((p) => p.id === store.selectedProjectId);
     const index =
       current === -1
         ? dir > 0
           ? 0
-          : projects.length - 1
-        : (current + dir + projects.length) % projects.length;
+          : campaigns.length - 1
+        : (current + dir + campaigns.length) % campaigns.length;
     store.showGlobalCalendar = false;
     store.showJournal = false;
     store.showCanvas = false;
-    void store.selectProject(projects[index].id);
+    void store.selectProject(campaigns[index].id);
   }
 
   function onKeydown(event: KeyboardEvent): void {
@@ -704,7 +704,7 @@
         const task = selectedTask();
         if (task) {
           event.preventDefault();
-          store.openTaskInProject(task.project_id, task.id);
+          store.openTaskInProject(task.campaign_id, task.id);
         }
         break;
       }

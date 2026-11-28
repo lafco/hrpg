@@ -19,7 +19,7 @@ use hrpg_core::state::AppState;
 /// `actions`/`bonus_actions`/`translation` vêm junto porque o card mostra um
 /// golpe resumido, mas não são serializados — o stat block inteiro continua
 /// vindo só no `GET /monsters/{id}`.
-const SUMMARY_COLUMNS: &str = "id, project_id, name, size, kind, type_tags, alignment, family, \
+const SUMMARY_COLUMNS: &str = "id, campaign_tag_id, name, size, kind, type_tags, alignment, family, \
      source, cr, cr_value, xp, xp_lair, proficiency_bonus, ac, ac_note, hp_average, hp_formula, \
      initiative_bonus, speed, passive_perception, immunities, resistances, vulnerabilities, \
      condition_immunities, environment, legendary_uses, archived, color, portrait_url, position, \
@@ -31,7 +31,7 @@ pub struct MonsterFilter {
     /// Com a campanha, lista o bestiário global mais o homebrew dela; sem ela,
     /// só o global.
     #[serde(default)]
-    pub project_id: Option<Uuid>,
+    pub campaign_tag_id: Option<Uuid>,
     /// Sem campanha, lista tudo: o global mais o homebrew de todas as campanhas
     /// (é o que a Mesa mostra no filtro "Todas as campanhas").
     #[serde(default)]
@@ -69,19 +69,19 @@ pub async fn list_monsters(
     let mut qb =
         QueryBuilder::<Sqlite>::new(format!("SELECT {SUMMARY_COLUMNS} FROM monsters WHERE TRUE"));
 
-    match filter.project_id {
-        Some(project_id) if filter.homebrew.unwrap_or(false) => {
-            qb.push(" AND project_id = ").push_bind(project_id);
+    match filter.campaign_tag_id {
+        Some(campaign_tag_id) if filter.homebrew.unwrap_or(false) => {
+            qb.push(" AND campaign_tag_id = ").push_bind(campaign_tag_id);
         }
-        Some(project_id) => {
+        Some(campaign_tag_id) => {
             // Global mais o que a campanha criou ou copiou.
-            qb.push(" AND (project_id IS NULL OR project_id = ")
-                .push_bind(project_id)
+            qb.push(" AND (campaign_tag_id IS NULL OR campaign_tag_id = ")
+                .push_bind(campaign_tag_id)
                 .push(")");
         }
         None if filter.all => {}
         None => {
-            qb.push(" AND project_id IS NULL");
+            qb.push(" AND campaign_tag_id IS NULL");
         }
     }
 
@@ -157,7 +157,7 @@ pub async fn get_monster(
     Ok(Json(monster.with_combat()))
 }
 
-/// Cria um monstro de casa (sem `project_id`, entra no bestiário global).
+/// Cria um monstro de casa (sem `campaign_tag_id`, entra no bestiário global).
 pub async fn create_monster(
     State(state): State<AppState>,
     Json(payload): Json<CreateMonster>,
@@ -169,18 +169,18 @@ pub async fn create_monster(
 
     let position = sqlx::query_scalar::<_, f64>(
         "SELECT CAST(COALESCE(MAX(position), 0) AS REAL) + 1 FROM monsters \
-         WHERE project_id IS NOT DISTINCT FROM $1 AND NOT archived",
+         WHERE campaign_tag_id IS NOT DISTINCT FROM $1 AND NOT archived",
     )
-    .bind(payload.project_id)
+    .bind(payload.campaign_tag_id)
     .fetch_one(&state.pool)
     .await?;
 
     let created = sqlx::query_as::<_, Monster>(
-        "INSERT INTO monsters (id, project_id, name, position) \
+        "INSERT INTO monsters (id, campaign_tag_id, name, position) \
          VALUES ($1, $2, $3, $4) RETURNING *",
     )
     .bind(Uuid::new_v4())
-    .bind(payload.project_id)
+    .bind(payload.campaign_tag_id)
     .bind(name)
     .bind(position)
     .fetch_one(&state.pool)
@@ -191,7 +191,7 @@ pub async fn create_monster(
     state.publish(ChangeEvent::new(
         Entity::Monster,
         Action::Created,
-        monster.project_id,
+        monster.campaign_tag_id,
         monster.id,
     ));
 
@@ -209,7 +209,7 @@ pub async fn update_monster(
     state.publish(ChangeEvent::new(
         Entity::Monster,
         Action::Updated,
-        monster.project_id,
+        monster.campaign_tag_id,
         monster.id,
     ));
 
@@ -220,8 +220,8 @@ pub async fn delete_monster(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
 ) -> AppResult<StatusCode> {
-    let project_id = sqlx::query_scalar::<_, Option<Uuid>>(
-        "DELETE FROM monsters WHERE id = $1 RETURNING project_id",
+    let campaign_tag_id = sqlx::query_scalar::<_, Option<Uuid>>(
+        "DELETE FROM monsters WHERE id = $1 RETURNING campaign_tag_id",
     )
     .bind(id)
     .fetch_optional(&state.pool)
@@ -231,7 +231,7 @@ pub async fn delete_monster(
     state.publish(ChangeEvent::new(
         Entity::Monster,
         Action::Deleted,
-        project_id,
+        campaign_tag_id,
         id,
     ));
 
@@ -245,11 +245,11 @@ pub async fn duplicate_monster(
     Path(id): Path<Uuid>,
     Json(payload): Json<DuplicateMonster>,
 ) -> AppResult<(StatusCode, Json<Monster>)> {
-    hrpg_core::ensure_project(&state.pool, payload.project_id).await?;
+    hrpg_core::ensure_project(&state.pool, payload.campaign_tag_id).await?;
 
     let monster = sqlx::query_as::<_, Monster>(
         "INSERT INTO monsters ( \
-            id, project_id, name, size, kind, type_tags, alignment, family, source, \
+            id, campaign_tag_id, name, size, kind, type_tags, alignment, family, source, \
             source_page, cr, cr_value, xp, xp_lair, proficiency_bonus, ac, ac_note, hp_average, \
             hp_formula, initiative_bonus, speed, strength, dexterity, constitution, \
             intelligence, wisdom, charisma, saves, skills, passive_perception, resistances, \
@@ -267,12 +267,12 @@ pub async fn duplicate_monster(
             legendary_actions, legendary_uses, legendary_uses_lair, lair_actions, \
             regional_effects, translation, translated_at, notes, portrait_url, color, \
             (SELECT CAST(COALESCE(MAX(position), 0) AS REAL) + 1 FROM monsters \
-             WHERE project_id = $2 AND NOT archived) \
+             WHERE campaign_tag_id = $2 AND NOT archived) \
          FROM monsters WHERE id = $1 \
          RETURNING *",
     )
     .bind(id)
-    .bind(payload.project_id)
+    .bind(payload.campaign_tag_id)
     .fetch_optional(&state.pool)
     .await?
     .ok_or(AppError::NotFound)?;
@@ -293,7 +293,7 @@ pub async fn duplicate_monster(
     state.publish(ChangeEvent::new(
         Entity::Monster,
         Action::Created,
-        Some(payload.project_id),
+        Some(payload.campaign_tag_id),
         monster.id,
     ));
 
@@ -359,7 +359,7 @@ pub async fn translate_monster_name(
     state.publish(ChangeEvent::new(
         Entity::Monster,
         Action::Updated,
-        monster.project_id,
+        monster.campaign_tag_id,
         id,
     ));
 

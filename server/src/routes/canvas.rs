@@ -15,7 +15,7 @@ use crate::state::AppState;
 /// Lista os canvas, ordenados por `position`.
 pub async fn list_canvases(State(state): State<AppState>) -> AppResult<Json<Vec<Canvas>>> {
     let canvases = sqlx::query_as::<_, Canvas>(
-        "SELECT id, name, profile, project_id, position, locked, created_at, updated_at \
+        "SELECT id, name, campaign_id, position, locked, created_at, updated_at \
          FROM canvases ORDER BY position, created_at",
     )
     .fetch_all(&state.pool)
@@ -24,8 +24,7 @@ pub async fn list_canvases(State(state): State<AppState>) -> AppResult<Json<Vec<
     Ok(Json(canvases))
 }
 
-/// Cria um canvas no perfil informado (`me` quando omitido). Sem `position`,
-/// vai para o fim da lista.
+/// Cria um canvas. Sem `position`, vai para o fim da lista.
 pub async fn create_canvas(
     State(state): State<AppState>,
     Json(payload): Json<CreateCanvas>,
@@ -33,17 +32,6 @@ pub async fn create_canvas(
     let name = payload.name.trim();
     if name.is_empty() {
         return Err(AppError::BadRequest("nome é obrigatório".into()));
-    }
-
-    let profile = payload
-        .profile
-        .unwrap_or_else(|| "me".to_string())
-        .trim()
-        .to_lowercase();
-    if !hrpg_shared::is_valid_project_profile(&profile) {
-        return Err(AppError::BadRequest(format!(
-            "perfil desconhecido: {profile}"
-        )));
     }
 
     let position = match payload.position {
@@ -56,14 +44,13 @@ pub async fn create_canvas(
     };
 
     let canvas = sqlx::query_as::<_, Canvas>(
-        "INSERT INTO canvases (id, name, profile, project_id, position) \
-         VALUES ($1, $2, $3, $4, $5) \
-         RETURNING id, name, profile, project_id, position, locked, created_at, updated_at",
+        "INSERT INTO canvases (id, name, campaign_id, position) \
+         VALUES ($1, $2, $3, $4) \
+         RETURNING id, name, campaign_id, position, locked, created_at, updated_at",
     )
     .bind(Uuid::new_v4())
     .bind(name)
-    .bind(profile)
-    .bind(payload.project_id)
+    .bind(payload.campaign_id)
     .bind(position)
     .fetch_one(&state.pool)
     .await?;
@@ -104,15 +91,15 @@ pub async fn update_canvas(
     if let Some(position) = payload.position {
         qb.push(", position = ").push_bind(position);
     }
-    if let Some(project_id) = payload.project_id {
-        qb.push(", project_id = ").push_bind(project_id);
+    if let Some(campaign_id) = payload.campaign_id {
+        qb.push(", campaign_id = ").push_bind(campaign_id);
     }
     if let Some(locked) = payload.locked {
         qb.push(", locked = ").push_bind(locked);
     }
 
     qb.push(" WHERE id = ").push_bind(id);
-    qb.push(" RETURNING id, name, profile, project_id, position, locked, created_at, updated_at");
+    qb.push(" RETURNING id, name, campaign_id, position, locked, created_at, updated_at");
 
     let canvas = qb
         .build_query_as::<Canvas>()
@@ -157,7 +144,7 @@ pub async fn get_graph(
     fetch_canvas(&state, id).await?;
 
     let nodes = sqlx::query_as::<_, CanvasNode>(
-        "SELECT id, canvas_id, kind, task_id, text, color, image_url, width, height, z, x, y, \
+        "SELECT id, canvas_id, kind, card_id, text, color, image_url, width, height, z, x, y, \
                 created_at, updated_at \
          FROM canvas_nodes WHERE canvas_id = $1 ORDER BY z, created_at",
     )
@@ -199,11 +186,11 @@ pub async fn create_node(
 
     let kind = payload.kind.trim();
     match kind {
-        "card" if payload.task_id.is_none() => {
-            return Err(AppError::BadRequest("card exige `task_id`".into()));
+        "card" if payload.card_id.is_none() => {
+            return Err(AppError::BadRequest("card exige `card_id`".into()));
         }
-        "note" | "image" if payload.task_id.is_some() => {
-            return Err(AppError::BadRequest(format!("{kind} não aceita `task_id`")));
+        "note" | "image" if payload.card_id.is_some() => {
+            return Err(AppError::BadRequest(format!("{kind} não aceita `card_id`")));
         }
         "image" => {}
         "card" | "note" => {}
@@ -237,15 +224,15 @@ pub async fn create_node(
 
     let node = sqlx::query_as::<_, CanvasNode>(
         "INSERT INTO canvas_nodes \
-            (id, canvas_id, kind, task_id, text, color, image_url, width, height, z, x, y) \
+            (id, canvas_id, kind, card_id, text, color, image_url, width, height, z, x, y) \
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12) \
-         RETURNING id, canvas_id, kind, task_id, text, color, image_url, width, height, z, x, y, \
+         RETURNING id, canvas_id, kind, card_id, text, color, image_url, width, height, z, x, y, \
                    created_at, updated_at",
     )
     .bind(Uuid::new_v4())
     .bind(canvas_id)
     .bind(kind)
-    .bind(payload.task_id)
+    .bind(payload.card_id)
     .bind(payload.text.unwrap_or_default())
     .bind(payload.color.unwrap_or_default())
     .bind(image_url)
@@ -316,7 +303,7 @@ pub async fn update_node(
 
     qb.push(" WHERE id = ").push_bind(id);
     qb.push(
-        " RETURNING id, canvas_id, kind, task_id, text, color, image_url, width, height, z, x, y, \
+        " RETURNING id, canvas_id, kind, card_id, text, color, image_url, width, height, z, x, y, \
          created_at, updated_at",
     );
 
@@ -525,7 +512,7 @@ pub async fn delete_stroke(
 
 async fn fetch_canvas(state: &AppState, id: Uuid) -> AppResult<Canvas> {
     sqlx::query_as::<_, Canvas>(
-        "SELECT id, name, profile, project_id, position, locked, created_at, updated_at FROM canvases WHERE id = $1",
+        "SELECT id, name, campaign_id, position, locked, created_at, updated_at FROM canvases WHERE id = $1",
     )
     .bind(id)
     .fetch_optional(&state.pool)

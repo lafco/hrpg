@@ -4,11 +4,11 @@
   import BadgeIcon from './BadgeIcon.svelte';
   import Icon from './Icon.svelte';
   import Portrait from './Portrait.svelte';
-  import type { Task } from '../types';
+  import type { Card } from '../types';
   import { attitudeLabel, npcIdentityLine, statusLabel } from '../npc.js';
 
   let { task, mode = 'board', global = false, showProject = false, doneTarget = false, draggable = true, showNotes = false, sheetInline = false }: {
-    task: Task;
+    task: Card;
     mode?: 'board' | 'calendar';
     global?: boolean;
     showProject?: boolean;
@@ -48,10 +48,10 @@
   let menuLeft = $state(0);
   let menuTop = $state(0);
 
-  const project = $derived(store.projects.find((p) => p.id === task.project_id) ?? null);
+  const project = $derived(store.campaigns.find((p) => p.id === task.campaign_id) ?? null);
   /** Cards do projeto Plantas não usam checklist nem cards filhos. */
   const isPlantas = $derived(
-    store.plantasProject !== null && task.project_id === store.plantasProject.id,
+    store.plantasProject !== null && task.campaign_id === store.plantasProject.id,
   );
 
   /** Cor do projeto (definida pelo usuário), usada para diferenciar os cards. */
@@ -65,7 +65,7 @@
 
   /** Categorias aplicadas ao card e as disponíveis no projeto. */
   const categories = $derived(store.categoriesOfTask(task.id));
-  const projectCategories = $derived(store.categoriesForProject(task.project_id));
+  const projectCategories = $derived(store.categoriesForProject(task.campaign_id));
   /** Mostra no máximo três chips; o restante vira um contador. */
   const shownCategories = $derived(categories.slice(0, 3));
   const extraCategories = $derived(categories.length - shownCategories.length);
@@ -212,7 +212,7 @@
 
   function menuEdit() {
     closeMenu();
-    if (global) void store.openTaskInProject(task.project_id, task.id);
+    if (global) void store.openTaskInProject(task.campaign_id, task.id);
     else store.openTask(task.id);
   }
 
@@ -254,7 +254,7 @@
     event.preventDefault();
     const value = newCategory.trim();
     if (!value) return;
-    const category = await store.createCategory(task.project_id, value);
+    const category = await store.createCategory(task.campaign_id, value);
     if (!category) return;
     newCategory = '';
     if (!store.hasCategory(task.id, category.id)) {
@@ -529,7 +529,7 @@
   ondrop={onDrop}
   onclick={() => store.selectTask(task.id)}
   ondblclick={() =>
-    global ? store.openTaskInProject(task.project_id, task.id, sheetInline) : store.openTask(task.id, sheetInline)}
+    global ? store.openTaskInProject(task.campaign_id, task.id, sheetInline) : store.openTask(task.id, sheetInline)}
   oncontextmenu={openMenu}
 >
   <div class="top">
