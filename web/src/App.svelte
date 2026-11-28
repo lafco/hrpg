@@ -34,7 +34,7 @@
    * cada seção rola os próprios cards internamente.
    */
   const boardView = $derived(
-    !!store.selectedProject && !store.showJournal && !store.showCanvas,
+    !!store.activeCampaign && !store.showJournal && !store.showCanvas,
   );
 
   /** A Mesa usa a altura toda (grade de fichas com rolagem própria). */
@@ -122,7 +122,7 @@
       <Canvas />
     {:else if store.showMesa}
       <Mesa />
-    {:else if store.selectedProject}
+    {:else if store.activeCampaign}
       <Board />
     {:else}
       <div class="placeholder">Crie um projeto para começar</div>

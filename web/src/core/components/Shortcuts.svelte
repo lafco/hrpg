@@ -183,7 +183,7 @@
 
   /** Colunas do board na ordem exibida: Inbox primeiro, depois as seções. */
   function columns(): (string | null)[] {
-    const pid = store.selectedProjectId;
+    const pid = store.activeCampaignId;
     if (!pid) return [];
     return [null, ...store.sectionsFor(pid).map((s) => s.id)];
   }
@@ -294,7 +294,7 @@
       return;
     }
     if (store.showJournal || store.showCanvas || store.showPlantas) return;
-    if (!store.selectedProjectId) return;
+    if (!store.activeCampaignId) return;
     if (store.view === 'calendar') navigateCalendar(dRow, dCol);
     else navigateBoard(dCol, dRow);
   }
@@ -455,7 +455,7 @@
 
   function deleteSelected(): void {
     const task = selectedTask();
-    if (task) store.deleteTask(task.id);
+    if (task) store.deleteCard(task.id);
   }
 
   /** Move o card selecionado para a seção vizinha (fim dela). */
@@ -489,7 +489,7 @@
       store.showCanvas ||
       store.showPlantas ||
       store.view !== 'board' ||
-      store.selectedProject?.is_notes
+      store.activeCampaign?.is_notes
     ) {
       store.goToBoard();
       setTimeout(() => document.getElementById('task-search')?.focus(), 0);
@@ -503,9 +503,9 @@
    * projeto interno da Mesa fica fora: o board dele não existe (só as abas).
    */
   function switchProject(dir: number): void {
-    const campaigns = store.visibleProjects.filter((p) => !p.is_notes && !p.is_mesa);
+    const campaigns = store.visibleCampaigns.filter((p) => !p.is_notes && !p.is_mesa);
     if (campaigns.length === 0) return;
-    const current = campaigns.findIndex((p) => p.id === store.selectedProjectId);
+    const current = campaigns.findIndex((p) => p.id === store.activeCampaignId);
     const index =
       current === -1
         ? dir > 0
@@ -515,7 +515,7 @@
     store.showGlobalCalendar = false;
     store.showJournal = false;
     store.showCanvas = false;
-    void store.selectProject(campaigns[index].id);
+    void store.openCampaign(campaigns[index].id);
   }
 
   function onKeydown(event: KeyboardEvent): void {

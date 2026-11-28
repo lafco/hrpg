@@ -324,7 +324,7 @@
     const title = cardTitle.trim();
     if (!title || saving || !section) return;
     saving = true;
-    const created = await store.createTask({
+    const created = await store.createCard({
       title,
       section_id: section.id,
       campaign_tag_id: store.selectedCampaignId,

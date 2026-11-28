@@ -191,7 +191,7 @@
     const value = Number.parseInt((event.currentTarget as HTMLInputElement).value, 10);
     if (!task || !Number.isFinite(value) || value < 0) return;
     if (value === task.loot_gold) return;
-    void store.updateTask(task.id, { loot_gold: value });
+    void store.updateCard(task.id, { loot_gold: value });
   }
 
   /**
@@ -308,7 +308,7 @@
 
   async function save() {
     if (!task) return;
-    await store.updateTask(task.id, {
+    await store.updateCard(task.id, {
       title,
       notes,
       due_date: dueDay === '' && dueMonth === '' ? null : (dueDateIso ?? task.due_date),
@@ -327,7 +327,7 @@
 
   async function remove() {
     if (!task) return;
-    await store.deleteTask(task.id);
+    await store.deleteCard(task.id);
     store.closeTask();
   }
 

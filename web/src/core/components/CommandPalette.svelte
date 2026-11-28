@@ -127,7 +127,7 @@
     return { scope: null as Scope | null, term: q };
   });
 
-  const projectList = $derived(store.visibleProjects.filter((p) => !p.is_notes));
+  const projectList = $derived(store.visibleCampaigns.filter((p) => !p.is_notes));
 
   function projectName(id: string | null): string {
     if (!id) return '';
@@ -145,7 +145,7 @@
     store.showGlobalCalendar = false;
     store.showJournal = false;
     store.showCanvas = false;
-    void store.selectProject(id);
+    void store.openCampaign(id);
     store.setView('board');
   }
 

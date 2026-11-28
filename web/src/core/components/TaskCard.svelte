@@ -218,7 +218,7 @@
 
   function menuDelete() {
     closeMenu();
-    void store.deleteTask(task.id);
+    void store.deleteCard(task.id);
   }
 
   /** Abre o checklist (criando um novo item se estiver vazio) na posição do menu. */

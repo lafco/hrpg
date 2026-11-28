@@ -217,7 +217,7 @@
     );
   });
   const cards = $derived(store.journalDayTasks);
-  const campaigns = $derived(store.visibleProjects.filter((p) => !p.is_notes));
+  const campaigns = $derived(store.visibleCampaigns.filter((p) => !p.is_notes));
 
   /** Nome do projeto de um card (os cards do `@` cruzam as campanhas). */
   function projectName(id: string | null): string {
@@ -232,7 +232,7 @@
    */
   const linkTargets = $derived.by<LinkTarget[]>(() => {
     const targets: LinkTarget[] = [];
-    const journalProjectId = store.journalProject?.id;
+    const journalProjectId = store.notesCampaign?.id;
     for (const task of store.visibleNoteTasks) {
       // Os cards do container "Notas" são o diário, não um lugar a citar.
       if (task.campaign_id === journalProjectId) continue;
@@ -583,7 +583,7 @@
   }
 
   function migrateCard(cardId: string, projectId: string) {
-    if (projectId) void store.updateTask(cardId, { campaign_id: projectId });
+    if (projectId) void store.updateCard(cardId, { campaign_id: projectId });
   }
 
   // --- Menu do editor: comandos "/" e vínculos "@" ------------------------

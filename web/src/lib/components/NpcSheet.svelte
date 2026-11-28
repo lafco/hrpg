@@ -250,7 +250,7 @@
       return;
     }
     if (mode === 'edit' || value === task.title) return;
-    void store.updateTask(task.id, { title: value });
+    void store.updateCard(task.id, { title: value });
   }
 
   /** O rascunho inteiro, como o Salvar o manda para o servidor de uma vez. */
@@ -291,7 +291,7 @@
   async function persist(): Promise<void> {
     if (!task) return;
     const value = title.trim();
-    if (value !== '' && value !== task.title) await store.updateTask(task.id, { title: value });
+    if (value !== '' && value !== task.title) await store.updateCard(task.id, { title: value });
     await store.updateNpcSheet(payload(), task.id);
   }
 
@@ -369,7 +369,7 @@
   async function saveSection(value: string | null) {
     if (!task || value === task.section_id) return;
     const id = task.id;
-    await store.updateTask(id, { section_id: value });
+    await store.updateCard(id, { section_id: value });
     const moved = store.cards.find((item) => item.id === id);
     if (moved && !store.isNpcCard(moved)) close();
   }
@@ -379,7 +379,7 @@
     if (!task) return;
     const id = task.id;
     close();
-    await store.deleteTask(id);
+    await store.deleteCard(id);
   }
 
   function setMonster(id: string) {

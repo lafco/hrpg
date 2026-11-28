@@ -166,13 +166,13 @@ class Store {
   /** Categorias de todos os projetos (os cards da Agenda vêm de vários). */
   categories = $state<Category[]>([]);
   /** Associações card <-> categoria de todos os projetos. */
-  taskCategories = $state<CardCategory[]>([]);
+  cardCategories = $state<CardCategory[]>([]);
   /** Filtros ativos do board (enviados na listagem de tarefas). */
   filters = $state<{
     q: string;
     status: 'all' | 'open' | 'completed';
   }>({ q: '', status: 'all' });
-  selectedProjectId = $state<string | null>(null);
+  activeCampaignId = $state<string | null>(null);
   /** Projeto cujo gerenciador de categorias está aberto (`null` = fechado). */
   categoryManagerProjectId = $state<string | null>(null);
   /**
@@ -610,13 +610,13 @@ class Store {
     this.savePreferences();
   }
 
-  get selectedProject(): Campaign | null {
-    return this.allCampaigns.find((p) => p.id === this.selectedProjectId) ?? null;
+  get activeCampaign(): Campaign | null {
+    return this.allCampaigns.find((p) => p.id === this.activeCampaignId) ?? null;
   }
 
   /** Projetos visíveis no perfil ativo (inclui os compartilhados e Notas). */
-  get visibleProjects(): Campaign[] {
-    return this.allCampaigns.filter((project) => this.isProjectVisible(project));
+  get visibleCampaigns(): Campaign[] {
+    return this.allCampaigns.filter((project) => this.isCampaignVisible(project));
   }
 
   /**
@@ -627,7 +627,7 @@ class Store {
     return true;
   }
 
-  private isProjectVisible(project: Campaign): boolean {
+  private isCampaignVisible(project: Campaign): boolean {
     return this.isVisibleInProfile(project.profile, project.is_notes);
   }
 
@@ -642,7 +642,7 @@ class Store {
   }
 
   /** Projeto-container das Notas (oculto na lista de projetos). */
-  get journalProject(): Campaign | null {
+  get notesCampaign(): Campaign | null {
     return this.allCampaigns.find((p) => p.is_notes) ?? null;
   }
 
@@ -667,7 +667,7 @@ class Store {
    * diário, não um lugar a citar.
    */
   get visibleNoteTasks(): Card[] {
-    const visible = new Set(this.visibleProjects.map((project) => project.id));
+    const visible = new Set(this.visibleCampaigns.map((project) => project.id));
     return (this.noteTasks ?? []).filter((task) => visible.has(task.campaign_id));
   }
 
@@ -698,7 +698,7 @@ class Store {
    * locais e facções.
    */
   sectionsOf(projectId: string): Section[] {
-    const list = this.sectionCache[projectId] ?? (projectId === this.selectedProjectId ? this.sections : []);
+    const list = this.sectionCache[projectId] ?? (projectId === this.activeCampaignId ? this.sections : []);
     return [...list].sort((a, b) => a.position - b.position);
   }
 
@@ -761,7 +761,7 @@ class Store {
   /** Categorias aplicadas a um card. */
   categoriesOfTask(cardId: string): Category[] {
     const ids = new Set(
-      this.taskCategories.filter((tc) => tc.card_id === cardId).map((tc) => tc.category_id),
+      this.cardCategories.filter((tc) => tc.card_id === cardId).map((tc) => tc.category_id),
     );
     return this.categories
       .filter((category) => ids.has(category.id))
@@ -770,7 +770,7 @@ class Store {
 
   /** Se uma categoria está aplicada ao card. */
   hasCategory(cardId: string, categoryId: string): boolean {
-    return this.taskCategories.some(
+    return this.cardCategories.some(
       (tc) => tc.card_id === cardId && tc.category_id === categoryId,
     );
   }
@@ -788,7 +788,7 @@ class Store {
   async initialize(): Promise<void> {
     this.connect();
     this.loading = true;
-    const campaigns = await this.run(() => api.listProjects());
+    const campaigns = await this.run(() => api.listCampaigns());
     this.loading = false;
     if (!campaigns) return;
 
@@ -802,7 +802,7 @@ class Store {
 
   /** Campanhas de verdade: fora as Notas e o acervo interno da Mesa. */
   get campaigns(): Campaign[] {
-    return this.visibleProjects.filter((p) => !p.is_notes && !p.is_mesa);
+    return this.visibleCampaigns.filter((p) => !p.is_notes && !p.is_mesa);
   }
 
   /**
@@ -863,14 +863,14 @@ class Store {
 
   /** Garante que o projeto selecionado continua visível. */
   private async ensureVisibleSelection(): Promise<void> {
-    const selected = this.selectedProject;
-    if (selected && this.isProjectVisible(selected)) return;
+    const selected = this.activeCampaign;
+    if (selected && this.isCampaignVisible(selected)) return;
 
-    const next = this.visibleProjects.find((p) => !p.is_notes && !p.is_mesa) ?? null;
+    const next = this.visibleCampaigns.find((p) => !p.is_notes && !p.is_mesa) ?? null;
     if (next) {
-      await this.selectProject(next.id);
+      await this.openCampaign(next.id);
     } else {
-      this.selectedProjectId = null;
+      this.activeCampaignId = null;
       this.sections = [];
       this.cards = [];
       this.checklistItems = [];
@@ -881,8 +881,8 @@ class Store {
     this.view = view;
   }
 
-  async selectProject(id: string): Promise<void> {
-    this.selectedProjectId = id;
+  async openCampaign(id: string): Promise<void> {
+    this.activeCampaignId = id;
     this.selectedTaskId = null;
     this.showMesa = false;
     // As colunas Classes e Species do board mostram os catálogos do PHB 2024.
@@ -898,7 +898,7 @@ class Store {
    * campanha, só com o destrave ligado.
    */
   get sectionsEditable(): boolean {
-    return this.unlockedSections !== null && this.unlockedSections === this.selectedProjectId;
+    return this.unlockedSections !== null && this.unlockedSections === this.activeCampaignId;
   }
 
   /** Liga/desliga a edição das colunas do projeto informado. */
@@ -921,7 +921,7 @@ class Store {
 
   /** Herança do planejador: carrega o conjunto de tarefas do canvas. */
   async loadCalendarTasks(): Promise<void> {
-    const result = await this.run(() => api.listAllTasks());
+    const result = await this.run(() => api.listAllCards());
     if (result) this.calendarTasks = result;
   }
 
@@ -941,8 +941,8 @@ class Store {
     this.editingCharacterId = null;
     // A Mesa carrega o próprio projeto (NPCs e encontros); a campanha é filtro.
     const mesa = this.mesaProject;
-    if (mesa && this.selectedProjectId !== mesa.id) {
-      this.selectedProjectId = mesa.id;
+    if (mesa && this.activeCampaignId !== mesa.id) {
+      this.activeCampaignId = mesa.id;
     }
     // As abas da Mesa mostram o acervo inteiro: o filtro de busca do board
     // (aplicado pelo servidor) esconderia cards aqui.
@@ -991,7 +991,7 @@ class Store {
 
   /** Lê as seções de um projeto aberto fora do board (card citado na nota). */
   async loadSectionsFor(projectId: string): Promise<void> {
-    if (projectId === this.selectedProjectId || this.sectionCache[projectId]) return;
+    if (projectId === this.activeCampaignId || this.sectionCache[projectId]) return;
     const list = await this.run(() => api.listSections(projectId));
     if (list) this.sectionCache = { ...this.sectionCache, [projectId]: list };
   }
@@ -1885,7 +1885,7 @@ class Store {
       // Sem o projeto (servidor antigo) não dá para julgar: mostra. Com o
       // servidor atual, o card sempre traz o projeto no join.
       if (!link.task_project_id) return true;
-      return this.visibleProjects.some((project) => project.id === link.task_project_id);
+      return this.visibleCampaigns.some((project) => project.id === link.task_project_id);
     }
     return this.profile === 'dnd';
   }
@@ -1903,7 +1903,7 @@ class Store {
     if (kind === 'card') {
       const task = this.cardById(id);
       if (!task) return false;
-      return this.visibleProjects.some((project) => project.id === task.campaign_id);
+      return this.visibleCampaigns.some((project) => project.id === task.campaign_id);
     }
     return this.profile === 'dnd';
   }
@@ -2278,9 +2278,9 @@ class Store {
     // No RPG não existe anotação diária: as Notas abrem nas notas gerais.
     if (this.journalNotesOnly) this.journalMode = 'notes';
     if (date) this.journalDate = date;
-    const project = this.journalProject;
-    if (project && this.selectedProjectId !== project.id) {
-      void this.selectProject(project.id);
+    const project = this.notesCampaign;
+    if (project && this.activeCampaignId !== project.id) {
+      void this.openCampaign(project.id);
     }
     return true;
   }
@@ -2422,12 +2422,12 @@ class Store {
     this.showMesa = false;
     const campaigns = this.allCampaigns;
     if (campaigns.length === 0) return;
-    const current = campaigns.findIndex((p) => p.id === this.selectedProjectId);
+    const current = campaigns.findIndex((p) => p.id === this.activeCampaignId);
     const target =
       cycling && current !== -1
         ? campaigns[(current + 1) % campaigns.length]
         : campaigns[0];
-    if (target.id !== this.selectedProjectId) void this.selectProject(target.id);
+    if (target.id !== this.activeCampaignId) void this.openCampaign(target.id);
   }
 
   /** Carrega as anotações do dia em exibição. */
@@ -2548,7 +2548,7 @@ class Store {
 
   /** Todos os cards de todos os projetos (alvos de `@` nas notas). */
   async loadNoteTasks(): Promise<void> {
-    const cards = await this.run(() => api.listAllTasks());
+    const cards = await this.run(() => api.listAllCards());
     if (cards) this.noteTasks = cards;
   }
 
@@ -2868,10 +2868,10 @@ class Store {
     notes?: string;
     checklist?: string[];
   }): Promise<void> {
-    const project = this.journalProject;
+    const project = this.notesCampaign;
     const title = input.title.trim();
     if (!project || !title) return;
-    const task = await this.createTaskInProject(project.id, {
+    const task = await this.createCardInCampaign(project.id, {
       title,
       notes: input.notes ?? '',
       section_id: null,
@@ -2889,10 +2889,10 @@ class Store {
     notes?: string;
     children: string[];
   }): Promise<void> {
-    const project = this.journalProject;
+    const project = this.notesCampaign;
     const title = input.title.trim();
     if (!project || !title) return;
-    const parent = await this.createTaskInProject(project.id, {
+    const parent = await this.createCardInCampaign(project.id, {
       title,
       notes: input.notes ?? '',
       section_id: null,
@@ -2902,7 +2902,7 @@ class Store {
     for (const childTitle of input.children) {
       const value = childTitle.trim();
       if (!value) continue;
-      await this.createTaskInProject(project.id, {
+      await this.createCardInCampaign(project.id, {
         title: value,
         section_id: null,
         due_date: this.journalDate,
@@ -2934,10 +2934,10 @@ class Store {
 
   /** Cria um card filho vinculado a `parentId`. */
   async createChildCard(parentId: string, title: string): Promise<void> {
-    const project = this.selectedProjectId;
+    const project = this.activeCampaignId;
     const value = title.trim();
     if (!project || !value) return;
-    await this.createTaskInProject(project, {
+    await this.createCardInCampaign(project, {
       title: value,
       section_id: null,
       parent_id: parentId,
@@ -2946,7 +2946,7 @@ class Store {
 
   /** Vincula um card existente como filho (`parentId`) ou o torna raiz (`null`). */
   async setTaskParent(cardId: string, parentId: string | null): Promise<void> {
-    await this.updateTask(cardId, { parent_id: parentId });
+    await this.updateCard(cardId, { parent_id: parentId });
   }
 
   /** Seleciona um card (navegação por teclado); `null` limpa a seleção. */
@@ -2966,8 +2966,8 @@ class Store {
     this.setView('board');
     // Sem Inbox no acervo da campanha: o card novo vai para a primeira seção.
     this.pendingNewSectionId =
-      this.profile === 'dnd' && this.selectedProjectId
-        ? (this.sectionsFor(this.selectedProjectId)[0]?.id ?? null)
+      this.profile === 'dnd' && this.activeCampaignId
+        ? (this.sectionsFor(this.activeCampaignId)[0]?.id ?? null)
         : null;
     this.pendingNewTask = true;
   }
@@ -2978,7 +2978,7 @@ class Store {
   }
 
   async refresh(): Promise<void> {
-    const pid = this.selectedProjectId;
+    const pid = this.activeCampaignId;
     if (!pid) {
       this.sections = [];
       this.cards = [];
@@ -2992,7 +2992,7 @@ class Store {
         api.listTasks(pid, this.taskQuery()),
         api.listProjectChecklist(pid),
         api.listCategories(),
-        api.listTaskCategories(),
+        api.listCardCategories(),
       ]),
     );
     if (!result) return;
@@ -3001,7 +3001,7 @@ class Store {
     this.cards = this.hidePending(result[1]);
     this.checklistItems = this.hidePendingChecklist(result[2]);
     this.categories = result[3];
-    this.taskCategories = result[4];
+    this.cardCategories = result[4];
     // Os cards de campanha mostram dados da ficha de NPC (local, combatente).
     if (this.profile === 'dnd') void this.loadNpcSheets();
     if (this.selectedTaskId && !this.cards.some((t) => t.id === this.selectedTaskId)) {
@@ -3021,7 +3021,7 @@ class Store {
     if (cut === -1) return { term: raw.trim(), section: null, unknown: '' };
     const scope = raw.slice(cut + 1);
     if (!scope.trim()) return { term: raw.slice(0, cut).trim(), section: null, unknown: '' };
-    const sections = this.selectedProject ? this.sectionsFor(this.selectedProject.id) : [];
+    const sections = this.activeCampaign ? this.sectionsFor(this.activeCampaign.id) : [];
     const section = sectionByScope(sections, scope);
     if (!section) return { term: raw.trim(), section: null, unknown: scope.trim() };
     return { term: raw.slice(0, cut).trim(), section, unknown: '' };
@@ -3194,19 +3194,19 @@ class Store {
     // card estava nesta lista e saiu dela (apagado em outro lugar).
     const editingWasListed =
       this.editingTaskId !== null && this.cards.some((task) => task.id === this.editingTaskId);
-    const campaigns = await this.run(() => api.listProjects());
+    const campaigns = await this.run(() => api.listCampaigns());
     if (campaigns) {
       this.allCampaigns = campaigns;
       if (
-        this.selectedProjectId &&
-        !this.visibleProjects.some((p) => p.id === this.selectedProjectId)
+        this.activeCampaignId &&
+        !this.visibleCampaigns.some((p) => p.id === this.activeCampaignId)
       ) {
-        const next = this.visibleProjects.find((p) => !p.is_notes && !p.is_mesa);
+        const next = this.visibleCampaigns.find((p) => !p.is_notes && !p.is_mesa);
         if (next) {
-          await this.selectProject(next.id);
+          await this.openCampaign(next.id);
           return;
         }
-        this.selectedProjectId = null;
+        this.activeCampaignId = null;
         this.sections = [];
         this.cards = [];
         return;
@@ -3253,34 +3253,34 @@ class Store {
   /** Carrega categorias e associações de todos os projetos. */
   async loadCategories(): Promise<void> {
     const result = await this.run(() =>
-      Promise.all([api.listCategories(), api.listTaskCategories()]),
+      Promise.all([api.listCategories(), api.listCardCategories()]),
     );
     if (!result) return;
     this.categories = result[0];
-    this.taskCategories = result[1];
+    this.cardCategories = result[1];
   }
 
-  async createProject(name: string): Promise<void> {
-    const project = await this.run(() => api.createProject({ name, profile: 'dnd' }));
+  async createCampaign(name: string): Promise<void> {
+    const project = await this.run(() => api.createCampaign({ name, profile: 'dnd' }));
     if (!project) return;
     this.allCampaigns = [...this.allCampaigns, project];
-    await this.selectProject(project.id);
+    await this.openCampaign(project.id);
   }
 
   /** Atualiza um projeto (ex.: a cor usada nos cards da Agenda). */
-  async updateProject(id: string, patch: UpdateCampaign): Promise<void> {
-    const updated = await this.run(() => api.updateProject(id, patch));
+  async updateCampaign(id: string, patch: UpdateCampaign): Promise<void> {
+    const updated = await this.run(() => api.updateCampaign(id, patch));
     if (!updated) return;
     this.allCampaigns = this.allCampaigns.map((p) => (p.id === updated.id ? updated : p));
     // Mover o projeto para outro perfil pode ocultá-lo do perfil ativo.
-    if (this.selectedProjectId === updated.id && !this.isProjectVisible(updated)) {
+    if (this.activeCampaignId === updated.id && !this.isCampaignVisible(updated)) {
       await this.ensureVisibleSelection();
     }
   }
 
-  async deleteProject(id: string): Promise<void> {
+  async deleteCampaign(id: string): Promise<void> {
     const done = await this.run(async () => {
-      await api.deleteProject(id);
+      await api.deleteCampaign(id);
       return true;
     });
     if (!done) return;
@@ -3290,15 +3290,15 @@ class Store {
       this.categories.filter((c) => c.campaign_id === id).map((c) => c.id),
     );
     this.categories = this.categories.filter((c) => c.campaign_id !== id);
-    this.taskCategories = this.taskCategories.filter(
+    this.cardCategories = this.cardCategories.filter(
       (tc) => !removedCategories.has(tc.category_id),
     );
-    if (this.selectedProjectId === id) {
-      const next = this.visibleProjects.find((p) => !p.is_notes && !p.is_mesa);
+    if (this.activeCampaignId === id) {
+      const next = this.visibleCampaigns.find((p) => !p.is_notes && !p.is_mesa);
       if (next) {
-        await this.selectProject(next.id);
+        await this.openCampaign(next.id);
       } else {
-        this.selectedProjectId = null;
+        this.activeCampaignId = null;
         this.sections = [];
         this.cards = [];
       }
@@ -3334,7 +3334,7 @@ class Store {
     });
     if (!done) return;
     this.categories = this.categories.filter((c) => c.id !== id);
-    this.taskCategories = this.taskCategories.filter((tc) => tc.category_id !== id);
+    this.cardCategories = this.cardCategories.filter((tc) => tc.category_id !== id);
   }
 
   /** Aplica/remove uma categoria do card. */
@@ -3347,15 +3347,15 @@ class Store {
     });
     if (!done) return;
 
-    this.taskCategories = attached
-      ? this.taskCategories.filter(
+    this.cardCategories = attached
+      ? this.cardCategories.filter(
           (tc) => !(tc.card_id === cardId && tc.category_id === categoryId),
         )
-      : [...this.taskCategories, { card_id: cardId, category_id: categoryId }];
+      : [...this.cardCategories, { card_id: cardId, category_id: categoryId }];
   }
 
   async createSection(name: string): Promise<void> {
-    const pid = this.selectedProjectId;
+    const pid = this.activeCampaignId;
     if (!pid) return;
     const section = await this.run(() => api.createSection(pid, { name }));
     if (!section) return;
@@ -3380,19 +3380,19 @@ class Store {
     await this.refresh();
   }
 
-  async createTask(input: {
+  async createCard(input: {
     title: string;
     section_id: string | null;
     due_date?: string | null;
     campaign_tag_id?: string | null;
   }): Promise<Card | null> {
-    const pid = this.selectedProjectId;
+    const pid = this.activeCampaignId;
     if (!pid) return null;
-    return this.createTaskInProject(pid, input);
+    return this.createCardInCampaign(pid, input);
   }
 
   /** Cria uma tarefa em um projeto específico (ex.: pelo calendário global). */
-  async createTaskInProject(
+  async createCardInCampaign(
     projectId: string,
     input: {
       title: string;
@@ -3404,19 +3404,19 @@ class Store {
       plant_id?: string | null;
     },
   ): Promise<Card | null> {
-    const task = await this.run(() => api.createTask(projectId, input));
+    const task = await this.run(() => api.createCard(projectId, input));
     if (!task) return null;
-    if (task.campaign_id === this.selectedProjectId) {
+    if (task.campaign_id === this.activeCampaignId) {
       this.cards = [...this.cards, task];
     }
     this.calendarTasks = [...this.calendarTasks, task];
     return task;
   }
 
-  async updateTask(id: string, patch: UpdateCard): Promise<void> {
-    const updated = await this.run(() => api.updateTask(id, patch));
+  async updateCard(id: string, patch: UpdateCard): Promise<void> {
+    const updated = await this.run(() => api.updateCard(id, patch));
     if (!updated) return;
-    if (updated.campaign_id === this.selectedProjectId) {
+    if (updated.campaign_id === this.activeCampaignId) {
       this.cards = this.cards.map((t) => (t.id === updated.id ? updated : t));
     } else {
       // Migrou para outro projeto: sai da lista do projeto atual.
@@ -3433,7 +3433,7 @@ class Store {
     if (
       patch.completed !== undefined &&
       this.filters.status !== 'all' &&
-      updated.campaign_id === this.selectedProjectId
+      updated.campaign_id === this.activeCampaignId
     ) {
       await this.refresh();
     }
@@ -3444,11 +3444,11 @@ class Store {
    * janela de desfazer (`pendingDeletions`). O `DELETE` só é enviado ao servidor
    * quando a janela expira; até lá, `undoPending` restaura tudo.
    */
-  async deleteTask(id: string): Promise<void> {
+  async deleteCard(id: string): Promise<void> {
     const task = this.cardById(id);
     if (!task) {
       // Sem snapshot não há como desfazer (ex.: card fora da lista atual).
-      await this.run(() => api.deleteTask(id));
+      await this.run(() => api.deleteCard(id));
       return;
     }
 
@@ -3475,14 +3475,14 @@ class Store {
       restore: () => {
         this.calendarTasks = this.mergeTasks(this.calendarTasks, cards);
         this.noteTasks = this.noteTasks ? this.mergeTasks(this.noteTasks, cards) : null;
-        if (this.selectedProjectId) {
-          const here = cards.filter((t) => t.campaign_id === this.selectedProjectId);
+        if (this.activeCampaignId) {
+          const here = cards.filter((t) => t.campaign_id === this.activeCampaignId);
           this.cards = this.mergeTasks(this.cards, here);
         }
         this.checklistItems = this.mergeChecklist(this.checklistItems, checklist);
       },
       commit: async () => {
-        await this.run(() => api.deleteTask(id));
+        await this.run(() => api.deleteCard(id));
       },
     });
   }
@@ -3601,7 +3601,7 @@ class Store {
       this.blockCompletion(task.id);
       return Promise.resolve();
     }
-    return this.updateTask(task.id, { completed: !task.completed });
+    return this.updateCard(task.id, { completed: !task.completed });
   }
 
   /**
@@ -3637,7 +3637,7 @@ class Store {
     const before = destination[index - 1]?.position;
     const after = destination[index]?.position;
 
-    await this.updateTask(cardId, {
+    await this.updateCard(cardId, {
       section_id: sectionId,
       position: positionBetween(before, after),
       // Sair da coluna Done (ou soltar numa coluna normal) reabre o card.
@@ -3665,7 +3665,7 @@ class Store {
     const before = destination[index - 1]?.done_position;
     const after = destination[index]?.done_position;
 
-    await this.updateTask(cardId, {
+    await this.updateCard(cardId, {
       completed: true,
       done_position: positionBetween(before, after),
     });
@@ -3720,7 +3720,7 @@ class Store {
     const before = destination[index - 1]?.due_position;
     const after = destination[index]?.due_position;
 
-    await this.updateTask(cardId, {
+    await this.updateCard(cardId, {
       due_date: dueDate,
       due_position: positionBetween(before, after),
     });
@@ -3733,7 +3733,7 @@ class Store {
   openTask(id: string, inline = false): void {
     // Card de NPC abre a ficha direto: ela é o editor completo do card.
     const task = this.cardById(id);
-    if (task && task.campaign_id !== this.selectedProjectId) {
+    if (task && task.campaign_id !== this.activeCampaignId) {
       // O modal mostra a coluna do card: carrega as seções do projeto dele.
       void this.loadSectionsFor(task.campaign_id);
     }
@@ -3746,8 +3746,8 @@ class Store {
 
   /** Abre uma tarefa de qualquer projeto (ex.: clicada no calendário global). */
   async openTaskInProject(projectId: string, cardId: string, inline = false): Promise<void> {
-    if (projectId !== this.selectedProjectId) {
-      await this.selectProject(projectId);
+    if (projectId !== this.activeCampaignId) {
+      await this.openCampaign(projectId);
     }
     this.openTask(cardId, inline);
   }

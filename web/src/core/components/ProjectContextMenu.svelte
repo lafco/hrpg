@@ -22,7 +22,7 @@
 
   /** Move o projeto para outro perfil (ou o compartilha entre os dois). */
   async function assignProfile(profile: CampaignProfile) {
-    await store.updateProject(project.id, { profile });
+    await store.updateCampaign(project.id, { profile });
     onclose();
   }
 
@@ -39,7 +39,7 @@
   async function confirmRemove() {
     const id = project.id;
     onclose();
-    await store.deleteProject(id);
+    await store.deleteCampaign(id);
   }
 
   // Fecha o menu ao apertar Esc, rolar a página ou redimensionar a janela.
@@ -131,7 +131,7 @@
         class:chosen={project.show_catalogs}
         title="Mostra o catálogo do livro nas colunas Background, Species, Classes e Feats"
         onclick={() => {
-          void store.updateProject(project.id, { show_catalogs: !project.show_catalogs });
+          void store.updateCampaign(project.id, { show_catalogs: !project.show_catalogs });
           onclose();
         }}
       >

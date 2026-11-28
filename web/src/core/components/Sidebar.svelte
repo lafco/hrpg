@@ -18,14 +18,14 @@
    * próprias e não entram na lista.
    */
   const campaigns = $derived(
-    store.visibleProjects.filter((p) => !p.is_notes && !p.is_mesa),
+    store.visibleCampaigns.filter((p) => !p.is_notes && !p.is_mesa),
   );
 
   async function submit(event: SubmitEvent) {
     event.preventDefault();
     const value = name.trim();
     if (!value) return;
-    await store.createProject(value);
+    await store.createCampaign(value);
     name = '';
     adding = false;
   }
@@ -98,7 +98,7 @@
           class="project-row"
           class:active={!store.showGlobalCalendar &&
             !store.showJournal &&
-            project.id === store.selectedProjectId}
+            project.id === store.activeCampaignId}
           role="group"
           aria-label={project.name}
           oncontextmenu={(event) => openProjectMenu(event, project)}
@@ -110,7 +110,7 @@
             title="Cor do projeto"
             aria-label="Cor do projeto {project.name}"
             onchange={(event) =>
-              store.updateProject(project.id, { color: event.currentTarget.value })}
+              store.updateCampaign(project.id, { color: event.currentTarget.value })}
           />
           <button
             class="item"
@@ -119,7 +119,7 @@
               store.showJournal = false;
               store.showCanvas = false;
               store.showMesa = false;
-              store.selectProject(project.id);
+              store.openCampaign(project.id);
             }}
           >
             {project.name}

@@ -12,7 +12,7 @@
   /** Posição do menu de contexto aberto sobre o título do projeto. */
   let projectMenu = $state<{ x: number; y: number } | null>(null);
 
-  const project = $derived(store.selectedProject);
+  const project = $derived(store.activeCampaign);
   /**
    * Campanha de RPG não tem Inbox nem Done: o acervo são as seções do tipo,
    * o card não se conclui e não há filtro de status.

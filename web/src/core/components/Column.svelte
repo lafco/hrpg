@@ -107,7 +107,7 @@
     event.preventDefault();
     const value = title.trim();
     if (!value) return;
-    await store.createTask({ title: value, section_id: sectionId });
+    await store.createCard({ title: value, section_id: sectionId });
     title = '';
     // Mantém aberto para adicionar várias em sequência.
   }

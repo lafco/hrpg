@@ -169,11 +169,11 @@ async function uploadImage(file: File): Promise<{ url: string }> {
 export const api = {
   /** Modo em que o servidor roda: `full` (planejador + RPG) ou `hrpg` (só RPG). */
   getConfig: () => request<{ mode: 'full' | 'hrpg' }>('GET', '/config'),
-  listProjects: () => request<Campaign[]>('GET', '/campaigns'),
-  createProject: (body: CreateCampaign) => request<Campaign>('POST', '/campaigns', body),
-  updateProject: (id: string, body: UpdateCampaign) =>
+  listCampaigns: () => request<Campaign[]>('GET', '/campaigns'),
+  createCampaign: (body: CreateCampaign) => request<Campaign>('POST', '/campaigns', body),
+  updateCampaign: (id: string, body: UpdateCampaign) =>
     request<Campaign>('PATCH', `/campaigns/${id}`, body),
-  deleteProject: (id: string) => request<void>('DELETE', `/campaigns/${id}`),
+  deleteCampaign: (id: string) => request<void>('DELETE', `/campaigns/${id}`),
 
   listSections: (projectId: string) => request<Section[]>('GET', `/campaigns/${projectId}/sections`),
   createSection: (projectId: string, body: CreateSection) =>
@@ -184,11 +184,11 @@ export const api = {
 
   listTasks: (projectId: string, query = '') =>
     request<Card[]>('GET', `/campaigns/${projectId}/cards${query}`),
-  listAllTasks: () => request<Card[]>('GET', '/cards'),
-  createTask: (projectId: string, body: CreateCard) =>
+  listAllCards: () => request<Card[]>('GET', '/cards'),
+  createCard: (projectId: string, body: CreateCard) =>
     request<Card>('POST', `/campaigns/${projectId}/cards`, body),
-  updateTask: (id: string, body: UpdateCard) => request<Card>('PATCH', `/cards/${id}`, body),
-  deleteTask: (id: string) => request<void>('DELETE', `/cards/${id}`),
+  updateCard: (id: string, body: UpdateCard) => request<Card>('PATCH', `/cards/${id}`, body),
+  deleteCard: (id: string) => request<void>('DELETE', `/cards/${id}`),
 
   // Categorias por projeto
   listCategories: () => request<Category[]>('GET', '/categories'),
@@ -199,7 +199,7 @@ export const api = {
   updateCategory: (id: string, body: UpdateCategory) =>
     request<Category>('PATCH', `/categories/${id}`, body),
   deleteCategory: (id: string) => request<void>('DELETE', `/categories/${id}`),
-  listTaskCategories: () => request<CardCategory[]>('GET', '/task-categories'),
+  listCardCategories: () => request<CardCategory[]>('GET', '/task-categories'),
   attachCategory: (cardId: string, categoryId: string) =>
     request<void>('PUT', `/cards/${cardId}/categories/${categoryId}`),
   detachCategory: (cardId: string, categoryId: string) =>

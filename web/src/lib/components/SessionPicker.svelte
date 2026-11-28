@@ -33,7 +33,7 @@
   type Option = { kind: 'card' | 'character'; id: string; label: string; meta: string };
 
   const options = $derived.by<Option[]>(() => {
-    const journalId = store.journalProject?.id;
+    const journalId = store.notesCampaign?.id;
     const cards = store.visibleNoteTasks
       // O diário não é acervo de sessão: os cards do container Notas ficam fora.
       .filter((task) => task.campaign_id !== journalId)
