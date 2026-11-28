@@ -7,14 +7,14 @@
 //! `TRANSLATE_MODEL` e `TRANSLATE_API_KEY`.
 
 use anyhow::anyhow;
-use kangen_shared::{
+use hrpg_shared::{
     DndBackground, DndClass, DndFeat, DndItem, DndSpecies, Monster, MonsterTranslation, Spell,
     SpellTranslation,
 };
 use serde_json::{json, Value};
 
-use kangen_core::config::TranslateConfig;
-use kangen_core::error::{AppError, AppResult};
+use hrpg_core::config::TranslateConfig;
+use hrpg_core::error::{AppError, AppResult};
 
 /// Glossário e regras do livro que o modelo precisa seguir. É aqui que a
 /// terminologia fica estável entre um monstro e outro (as mesmas palavras da
@@ -117,7 +117,7 @@ async fn call_model(
         .post(format!("{}/chat/completions", config.base_url))
         .bearer_auth(api_key)
         .header("HTTP-Referer", "http://127.0.0.1:8787")
-        .header("X-Title", "kangen");
+        .header("X-Title", "hrpg");
     for (name, value) in &config.headers {
         request = request.header(name.as_str(), value.as_str());
     }

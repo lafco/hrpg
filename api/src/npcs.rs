@@ -1,7 +1,7 @@
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::Json;
-use kangen_shared::{
+use hrpg_shared::{
     is_valid_npc_attitude, is_valid_npc_status, Action, AddNpcSpell, ChangeEvent, Entity,
     NpcSheet, NpcSpell, UpdateNpcSheet, UpdateNpcSpell,
 };
@@ -9,8 +9,8 @@ use serde::Deserialize;
 use sqlx::{Sqlite, QueryBuilder};
 use uuid::Uuid;
 
-use kangen_core::error::{AppError, AppResult};
-use kangen_core::state::AppState;
+use hrpg_core::error::{AppError, AppResult};
+use hrpg_core::state::AppState;
 
 /// Filtro da listagem de fichas de NPC.
 #[derive(Debug, Default, Deserialize)]
@@ -55,7 +55,7 @@ pub async fn get_sheet(
     State(state): State<AppState>,
     Path(task_id): Path<Uuid>,
 ) -> AppResult<Json<NpcSheet>> {
-    kangen_core::project_of_task(&state.pool, task_id).await?;
+    hrpg_core::project_of_task(&state.pool, task_id).await?;
     Ok(Json(fetch_sheet(&state, task_id).await?))
 }
 
@@ -68,7 +68,7 @@ pub async fn upsert_sheet(
     Path(task_id): Path<Uuid>,
     Json(payload): Json<UpdateNpcSheet>,
 ) -> AppResult<Json<NpcSheet>> {
-    let project_id = kangen_core::project_of_task(&state.pool, task_id).await?;
+    let project_id = hrpg_core::project_of_task(&state.pool, task_id).await?;
 
     let created = sqlx::query(
         "INSERT INTO npc_sheets (id, task_id) VALUES ($1, $2) \
@@ -282,7 +282,7 @@ pub async fn add_npc_spell(
     Path(task_id): Path<Uuid>,
     Json(payload): Json<AddNpcSpell>,
 ) -> AppResult<(StatusCode, Json<NpcSpell>)> {
-    let project_id = kangen_core::project_of_task(&state.pool, task_id).await?;
+    let project_id = hrpg_core::project_of_task(&state.pool, task_id).await?;
 
     ensure_exists(&state, "spells", payload.spell_id).await?;
 
@@ -345,7 +345,7 @@ pub async fn update_npc_spell(
     qb.push(" WHERE id = ").push_bind(id);
     qb.build().execute(&state.pool).await?;
 
-    let project_id = kangen_core::project_of_task(&state.pool, task_id).await?;
+    let project_id = hrpg_core::project_of_task(&state.pool, task_id).await?;
     let row = fetch_spell(&state, id).await?;
     state.publish(ChangeEvent::new(
         Entity::NpcSheet,
@@ -366,7 +366,7 @@ pub async fn delete_npc_spell(
         .execute(&state.pool)
         .await?;
 
-    let project_id = kangen_core::project_of_task(&state.pool, task_id).await?;
+    let project_id = hrpg_core::project_of_task(&state.pool, task_id).await?;
     state.publish(ChangeEvent::new(
         Entity::NpcSheet,
         Action::Updated,

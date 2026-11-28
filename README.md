@@ -1,47 +1,62 @@
 # hrpg
 
-Vertical do RPG (perfil `dnd`) extraído do kangen.
+Servidor de mesa de RPG num arquivo só: API, banco SQLite e (em breve) SPA no
+mesmo binário. Nasceu como o vertical de RPG dentro do kangen e agora é
+aplicação independente — banco próprio, porta própria, deploy próprio, sem
+nenhuma dependência do kangen (nem por path, nem por submodule).
 
-Este repo evolui a ficha, a Mesa, o bestiário, os catálogos e o combate de
-forma independente. O kangen continua sendo o ponto de acesso: ele consome
-este repo como submodule (`vendor/hrpg`) e monta as rotas e as views
-no mesmo binário e na mesma SPA.
+## Rodar
+
+```sh
+cargo build --release
+./target/release/hrpg-server
+```
+
+O primeiro run cria o banco em `~/.local/share/hrpg/hrpg.db`, aplica as
+migrações, carrega o catálogo embutido (12 classes, 10 espécies, 16
+antecedentes, 77 talentos, 688 itens, 393 magias, 573 monstros), cria os
+projetos internos (`Notas`, `Mesa`) e a campanha inicial, e abre o navegador.
+
+| Variável | Padrão | Para quê |
+|---|---|---|
+| `DATABASE_URL` | `~/.local/share/hrpg/hrpg.db` | arquivo do banco (SQLite) |
+| `BIND_ADDR` | `127.0.0.1:8790` | endereço de escuta |
+| `MEDIA_DIR` | `<dados>/media` | imagens enviadas |
+| `APP_TOKEN` | — | exige Bearer token em `/api/v1` |
+| `HRPG_NO_OPEN` | — | `1` = não abre o navegador no boot |
+
+`hrpg-server --version` e `--help` respondem sem subir o servidor.
 
 ## Estrutura
 
 | Pasta | O que é |
 |---|---|
-| `api/` | `hrpg`: rotas e tradução do RPG (14 módulos + `translate.rs`). O kangen monta com `merge(hrpg::router())`. |
-| `web/` | `@hrpg/web`: telas do perfil dnd e a ficha (`sheet/*`, `autofill.ts`). Helpers de domínio e primitivos de UI ficam no `@kangen/core`. |
+| `api/` | `hrpg`: rotas do RPG (catálogos, fichas, NPCs, encontros, combate, loot, tradução) |
+| `crates/core/` | infraestrutura: config, estado, erros, helpers de banco, eventos do WebSocket |
+| `crates/shared/` | tipos de domínio compartilhados entre API e servidor |
+| `server/` | binário: boot, migrações, seed do catálogo, rotas de campanha/notas/canvas, auth, ws |
+| `web/` | `@hrpg/web`: telas do RPG e a ficha (Svelte) |
+| `tools/` | `rpg-flow.py`: exercita a API de ponta a ponta (82 passos) |
+| `scripts/smoke.sh` | sobe um banco temporário e roda o `rpg-flow.py` |
 
-As dependências de infraestrutura vêm do núcleo do kangen por path
-(`../../../crates/core` -> `kangen-core`, `../../../crates/shared` ->
-`kangen-shared`). O crate `api/` não sobe servidor próprio nem tem migrações
-próprias ainda (fase 1b).
+## Estado da separação
 
-## Fronteira
+Feito: banco, migrações, seed, boot, rotas e testes próprios; o app sobe sozinho
+e passa os 82 passos do fluxo do RPG sem tocar no kangen.
 
-Fica no kangen (núcleo): projects, sections, tasks, categories, checklist,
-comments, agenda/ics, journal, canvas, plantas, uploads, auth e WebSocket.
+Falta:
 
-Vai para cá: catálogos dnd, characters, npc_sheets, combat, loot, monsters,
-spells, classes/species/backgrounds/feats/items, encounter_monsters,
-monster_spells, translate, e todo o vertical de UI do perfil `dnd`.
+1. **SPA própria** — o `web/` hoje é a biblioteca de telas; falta o app Svelte
+   (vite) que monta Mesa, Notas, Canvas e fichas sem Agenda, Plantas e perfil.
+2. **Vocabulário** — o schema ainda usa nomes herdados: campanha é `projects`,
+   NPC é `tasks`, sessão/nota é `journal_entries`. As tabelas têm de virar
+   `campaigns`, `npcs`, `sessions`, `notes` — com migração dos dados.
+3. **Distribuição** — workflow de release próprio (Linux/macOS/Windows),
+   `/baixar` e documentação para quem chega de fora.
 
-## Estado
+## Testes
 
-Fase 1: backend extraído (rotas + tradução) e montado pelo kangen.
-Fase 2: telas movidas para cá. O store fica no núcleo (decisão A), porque a UI
-de núcleo lê catálogos e sessões (`Column`, `Journal`, `NoteEmbed`,
-`CommandPalette`, `TaskModal`).
-
-Fase 1b: migrações próprias em `api/migrations`, aplicadas em
-`rpg._sqlx_migrations` pelo `hrpg::migrate` no boot do kangen. Veja
-`docs/RPG-MODULE.md` no repo do kangen para o plano completo.
-
-## Build
-
-Dentro do kangen, tudo compila junto (`cargo check -p kangen-server`).
-Sozinho, o crate `api/` compila com
-`cargo check --manifest-path api/Cargo.toml` — mas ele depende do checkout do
-kangen ao lado, porque `kangen-core`/`kangen-shared` vêm por path.
+```sh
+cargo test                 # unidade
+bash scripts/smoke.sh      # ponta a ponta (banco temporário)
+```

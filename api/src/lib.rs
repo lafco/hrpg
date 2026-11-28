@@ -1,12 +1,12 @@
 //! Vertical do RPG (perfil `dnd`): rotas, regras e tradução do bestiário.
 //!
-//! O crate não sobe servidor próprio. O `kangen-server` monta este roteador
+//! O crate não sobe servidor próprio. O `hrpg-server` monta este roteador
 //! dentro de `/api/v1` (`merge(hrpg::router())`), herdando o guard de
 //! token e o estado da aplicação.
 //!
-//! A fronteira com o núcleo é o crate `kangen-core` (estado, erros, config e
-//! helpers de banco) e `kangen-shared` (tipos de domínio). Nada de regra de
-//! negócio do núcleo (Agenda, Plantas, canvas) mora aqui.
+//! A fronteira com o núcleo é o crate `hrpg-core` (estado, erros, config e
+//! helpers de banco) e `hrpg-shared` (tipos de domínio). Nada de regra de
+//! negócio de outros módulos (canvas, notas) mora no servidor.
 
 pub mod backgrounds;
 pub mod characters;
@@ -25,14 +25,14 @@ pub mod translate;
 
 use axum::routing::{get, patch, post};
 use axum::Router;
-use kangen_core::state::AppState;
+use hrpg_core::state::AppState;
 
 // O RPG não tem mais migração própria: no Postgres ele tinha schema `rpg` e
 // histórico separado; no SQLite as tabelas do vertical nascem do schema
 // consolidado do núcleo (`crates/server/migrations-sqlite/0001_init.sql`).
 
 /// Monta as rotas do perfil `dnd`. Os caminhos são relativos à raiz de
-/// `/api/v1` (o kangen faz o merge antes do guard de token).
+/// `/api/v1`, atrás do guard de token do servidor.
 pub fn router() -> Router<AppState> {
     Router::new()
         // Encontros e loot de um card (campanha).

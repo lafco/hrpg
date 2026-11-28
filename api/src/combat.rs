@@ -1,7 +1,7 @@
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::Json;
-use kangen_shared::{
+use hrpg_shared::{
     is_valid_condition, Action, ApplyDamage, ChangeEvent, Character, Combat, Combatant,
     CreateCombat, CreateCombatant, Entity, GiveLootToCharacter, InitiativeRoll, LootTransfer,
     RollInitiative, UpdateCombat, UpdateCombatant,
@@ -10,8 +10,8 @@ use serde::Deserialize;
 use sqlx::{Sqlite, QueryBuilder, Transaction};
 use uuid::Uuid;
 
-use kangen_core::error::{AppError, AppResult};
-use kangen_core::state::AppState;
+use hrpg_core::error::{AppError, AppResult};
+use hrpg_core::state::AppState;
 
 /// Filtros da listagem de combates.
 #[derive(Debug, Deserialize)]

@@ -1,7 +1,7 @@
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::Json;
-use kangen_shared::{
+use hrpg_shared::{
     is_valid_spell_level, is_valid_spell_school, Action, ChangeEvent, CreateSpell, DuplicateSpell,
     Entity, Spell, SpellPatch, SpellSummary, SpellTranslation,
 };
@@ -10,8 +10,8 @@ use serde_json::Value;
 use sqlx::{Sqlite, QueryBuilder};
 use uuid::Uuid;
 
-use kangen_core::error::{AppError, AppResult};
-use kangen_core::state::AppState;
+use hrpg_core::error::{AppError, AppResult};
+use hrpg_core::state::AppState;
 
 /// Colunas do card compacto: tudo menos o texto da magia (`body`,
 /// `higher_level`, componentes e tradução), que é o grosso da ficha.
@@ -244,7 +244,7 @@ pub async fn duplicate_spell(
     Path(id): Path<Uuid>,
     Json(payload): Json<DuplicateSpell>,
 ) -> AppResult<(StatusCode, Json<Spell>)> {
-    kangen_core::ensure_project(&state.pool, payload.project_id).await?;
+    hrpg_core::ensure_project(&state.pool, payload.project_id).await?;
 
     let spell = sqlx::query_as::<_, Spell>(
         "INSERT INTO spells ( \

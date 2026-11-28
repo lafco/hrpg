@@ -1,11 +1,9 @@
 [workspace]
 resolver = "2"
-members = ["api"]
+members = ["crates/shared", "crates/core", "api", "server"]
 
-# O vertical do RPG (perfil `dnd`) extraído do kangen. Consumido pelo kangen
-# como submodule em `vendor/hrpg` (crate path + pacote npm local).
-# Este workspace NÃO compila o servidor: `api/` é um crate que o kangen monta
-# no roteador dele (`merge(hrpg::router())`).
+# O app do RPG: servidor próprio, banco próprio e SPA própria. Não depende mais
+# do kangen (nem por path, nem por submodule).
 
 [workspace.package]
 version = "0.1.0"
@@ -14,13 +12,18 @@ license = "MIT"
 authors = ["lafco"]
 
 [workspace.dependencies]
-# Infra e domínio do núcleo do kangen (path relativo à raiz deste workspace).
-# O `version` é o guard do contrato: se o núcleo subir para 0.2.0 sem o vertical
-# acompanhar, o build quebra aqui em vez de falhar em runtime.
-kangen-core = { path = "../../crates/core", version = "0.1" }
-kangen-shared = { path = "../../crates/shared", version = "0.1" }
+# infraestrutura e domínio deste app
+hrpg-shared = { path = "crates/shared" }
+hrpg-core = { path = "crates/core" }
 
+# web / async
 axum = { version = "0.8", features = ["ws", "multipart"] }
+tokio = { version = "1", features = ["full"] }
+tower-http = { version = "0.6", features = ["trace", "fs"] }
+# Chamada HTTPS para a API de tradução (bestiário).
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+
+# banco de dados
 sqlx = { version = "0.8", default-features = false, features = [
     "runtime-tokio",
     "sqlite",
@@ -30,11 +33,25 @@ sqlx = { version = "0.8", default-features = false, features = [
     "migrate",
     "macros",
 ] }
-reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+
+# tipos / serialização
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 uuid = { version = "1", features = ["serde", "v4"] }
 chrono = { version = "0.4", features = ["serde"] }
+
+# texto
 regex = "1"
+
+# erros / logs / config
 anyhow = "1"
+thiserror = "2"
+dotenvy = "0.15"
 tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+# Release do binário distribuível: menor e sem símbolo.
+[profile.release]
+strip = "symbols"
+lto = "thin"
+codegen-units = 1

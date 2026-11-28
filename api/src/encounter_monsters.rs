@@ -1,14 +1,14 @@
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::Json;
-use kangen_shared::{
+use hrpg_shared::{
     Action, AddEncounterMonster, ChangeEvent, EncounterMonster, Entity, UpdateEncounterMonster,
 };
 use sqlx::Sqlite;
 use uuid::Uuid;
 
-use kangen_core::error::{AppError, AppResult};
-use kangen_core::state::AppState;
+use hrpg_core::error::{AppError, AppResult};
+use hrpg_core::state::AppState;
 
 /// Colunas do monstro do encontro, já com o nome/CR/PV do bestiário.
 const COLUMNS: &str = "em.id, em.task_id, em.monster_id, em.quantity, em.position, \
@@ -19,7 +19,7 @@ pub async fn list_encounter_monsters(
     State(state): State<AppState>,
     Path(task_id): Path<Uuid>,
 ) -> AppResult<Json<Vec<EncounterMonster>>> {
-    kangen_core::project_of_task(&state.pool, task_id).await?;
+    hrpg_core::project_of_task(&state.pool, task_id).await?;
 
     let query = format!(
         "SELECT {COLUMNS} FROM encounter_monsters em \
@@ -42,7 +42,7 @@ pub async fn add_encounter_monster(
     Path(task_id): Path<Uuid>,
     Json(payload): Json<AddEncounterMonster>,
 ) -> AppResult<(StatusCode, Json<EncounterMonster>)> {
-    let project_id = kangen_core::project_of_task(&state.pool, task_id).await?;
+    let project_id = hrpg_core::project_of_task(&state.pool, task_id).await?;
 
     let quantity = payload.quantity.unwrap_or(1);
     if quantity < 1 {
@@ -108,7 +108,7 @@ pub async fn update_encounter_monster(
         .await?
         .ok_or(AppError::NotFound)?;
 
-    let project_id = kangen_core::project_of_task(&state.pool, task_id).await?;
+    let project_id = hrpg_core::project_of_task(&state.pool, task_id).await?;
     let row = fetch_row(&state, id).await?;
     refresh_total(&state, task_id, project_id).await?;
     Ok(Json(row))
@@ -126,7 +126,7 @@ pub async fn delete_encounter_monster(
             .await?;
     let task_id = task_id.ok_or(AppError::NotFound)?;
 
-    let project_id = kangen_core::project_of_task(&state.pool, task_id).await?;
+    let project_id = hrpg_core::project_of_task(&state.pool, task_id).await?;
     refresh_total(&state, task_id, project_id).await?;
     Ok(StatusCode::NO_CONTENT)
 }

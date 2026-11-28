@@ -1,7 +1,7 @@
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::Json;
-use kangen_shared::{
+use hrpg_shared::{
     is_valid_ability, is_valid_armor_training, is_valid_character_entry_kind, is_valid_coin,
     is_valid_character_entry_origin, is_valid_skill, is_valid_skill_proficiency, spell_combat,
     weapon_combat, Action, ChangeEvent, Character, CharacterEntry, CombatStat, CreateCharacter,
@@ -13,8 +13,8 @@ use sqlx::{Sqlite, QueryBuilder};
 use std::collections::HashMap;
 use uuid::Uuid;
 
-use kangen_core::error::{AppError, AppResult};
-use kangen_core::state::AppState;
+use hrpg_core::error::{AppError, AppResult};
+use hrpg_core::state::AppState;
 
 /// Lista as fichas de todas as campanhas: ativas por posição, arquivadas no fim.
 pub async fn list_characters(State(state): State<AppState>) -> AppResult<Json<Vec<Character>>> {

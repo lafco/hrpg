@@ -1,13 +1,13 @@
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::Json;
-use kangen_shared::{
+use hrpg_shared::{
     Action, AddMonsterSpell, ChangeEvent, Entity, MonsterSpell, UpdateMonsterSpell,
 };
 use uuid::Uuid;
 
-use kangen_core::error::{AppError, AppResult};
-use kangen_core::state::AppState;
+use hrpg_core::error::{AppError, AppResult};
+use hrpg_core::state::AppState;
 
 /// Vínculo já resolvido com o que o chip precisa do catálogo.
 const COLUMNS: &str = "ms.id, ms.monster_id, ms.spell_id, ms.usage, ms.slots, ms.position, \

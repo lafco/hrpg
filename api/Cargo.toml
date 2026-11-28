@@ -4,11 +4,11 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 authors.workspace = true
-description = "Rotas e regras do vertical do RPG (perfil dnd), montadas pelo kangen."
+description = "Rotas e regras do RPG: catálogos, fichas, encontros e combate."
 
 [dependencies]
-kangen-core = { workspace = true }
-kangen-shared = { workspace = true }
+hrpg-core = { workspace = true }
+hrpg-shared = { workspace = true }
 
 axum = { workspace = true }
 sqlx = { workspace = true }

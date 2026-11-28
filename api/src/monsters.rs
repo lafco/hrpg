@@ -1,7 +1,7 @@
 use axum::extract::{Path, Query, State};
 use axum::http::StatusCode;
 use axum::Json;
-use kangen_shared::{
+use hrpg_shared::{
     cr_to_value, is_valid_monster_kind, is_valid_monster_size, proficiency_bonus_for_cr, xp_for_cr,
     Action, ChangeEvent, CreateMonster, DuplicateMonster, Entity, Monster, MonsterPatch,
     MonsterSummary, MonsterTranslation,
@@ -11,8 +11,8 @@ use serde_json::{json, Value};
 use sqlx::{Sqlite, QueryBuilder};
 use uuid::Uuid;
 
-use kangen_core::error::{AppError, AppResult};
-use kangen_core::state::AppState;
+use hrpg_core::error::{AppError, AppResult};
+use hrpg_core::state::AppState;
 
 /// Colunas do card compacto: tudo menos os blocos de texto do stat block.
 ///
@@ -245,7 +245,7 @@ pub async fn duplicate_monster(
     Path(id): Path<Uuid>,
     Json(payload): Json<DuplicateMonster>,
 ) -> AppResult<(StatusCode, Json<Monster>)> {
-    kangen_core::ensure_project(&state.pool, payload.project_id).await?;
+    hrpg_core::ensure_project(&state.pool, payload.project_id).await?;
 
     let monster = sqlx::query_as::<_, Monster>(
         "INSERT INTO monsters ( \

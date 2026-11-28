@@ -1,3 +1,10 @@
 /target
+/data
+*.db
+*.db-wal
+*.db-shm
 /node_modules
+/web/node_modules
+/web/dist
 /dist
+.env

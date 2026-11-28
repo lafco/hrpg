@@ -1,12 +1,12 @@
 use axum::extract::{Path, State};
 use axum::Json;
-use kangen_shared::{Action, ChangeEvent, DndFeat, DndFeatPatch, Entity};
+use hrpg_shared::{Action, ChangeEvent, DndFeat, DndFeatPatch, Entity};
 use serde_json::Value;
 use sqlx::{Sqlite, QueryBuilder};
 use uuid::Uuid;
 
-use kangen_core::error::{AppError, AppResult};
-use kangen_core::state::AppState;
+use hrpg_core::error::{AppError, AppResult};
+use hrpg_core::state::AppState;
 
 /// Lista o catálogo de talentos (o livro inteiro, com os benefícios).
 ///
@@ -81,8 +81,8 @@ pub async fn update_feat(
         qb.push(", archived = ").push_bind(archived);
     }
     if let Some(translation) = patch.translation {
-        kangen_core::validate_catalog_translation(&translation, &["name", "prerequisite", "body"])?;
-        kangen_core::push_translation(&mut qb, translation);
+        hrpg_core::validate_catalog_translation(&translation, &["name", "prerequisite", "body"])?;
+        hrpg_core::push_translation(&mut qb, translation);
     }
 
     qb.push(" WHERE id = ").push_bind(id).push(" RETURNING *");
