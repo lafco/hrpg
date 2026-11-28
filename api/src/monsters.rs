@@ -245,7 +245,7 @@ pub async fn duplicate_monster(
     Path(id): Path<Uuid>,
     Json(payload): Json<DuplicateMonster>,
 ) -> AppResult<(StatusCode, Json<Monster>)> {
-    hrpg_core::ensure_project(&state.pool, payload.campaign_tag_id).await?;
+    hrpg_core::ensure_campaign(&state.pool, payload.campaign_tag_id).await?;
 
     let monster = sqlx::query_as::<_, Monster>(
         "INSERT INTO monsters ( \

@@ -19,7 +19,7 @@ pub async fn list_encounter_monsters(
     State(state): State<AppState>,
     Path(card_id): Path<Uuid>,
 ) -> AppResult<Json<Vec<EncounterMonster>>> {
-    hrpg_core::project_of_task(&state.pool, card_id).await?;
+    hrpg_core::campaign_of_card(&state.pool, card_id).await?;
 
     let query = format!(
         "SELECT {COLUMNS} FROM encounter_monsters em \
@@ -42,7 +42,7 @@ pub async fn add_encounter_monster(
     Path(card_id): Path<Uuid>,
     Json(payload): Json<AddEncounterMonster>,
 ) -> AppResult<(StatusCode, Json<EncounterMonster>)> {
-    let campaign_id = hrpg_core::project_of_task(&state.pool, card_id).await?;
+    let campaign_id = hrpg_core::campaign_of_card(&state.pool, card_id).await?;
 
     let quantity = payload.quantity.unwrap_or(1);
     if quantity < 1 {
@@ -108,7 +108,7 @@ pub async fn update_encounter_monster(
         .await?
         .ok_or(AppError::NotFound)?;
 
-    let campaign_id = hrpg_core::project_of_task(&state.pool, card_id).await?;
+    let campaign_id = hrpg_core::campaign_of_card(&state.pool, card_id).await?;
     let row = fetch_row(&state, id).await?;
     refresh_total(&state, card_id, campaign_id).await?;
     Ok(Json(row))
@@ -126,7 +126,7 @@ pub async fn delete_encounter_monster(
             .await?;
     let card_id = card_id.ok_or(AppError::NotFound)?;
 
-    let campaign_id = hrpg_core::project_of_task(&state.pool, card_id).await?;
+    let campaign_id = hrpg_core::campaign_of_card(&state.pool, card_id).await?;
     refresh_total(&state, card_id, campaign_id).await?;
     Ok(StatusCode::NO_CONTENT)
 }

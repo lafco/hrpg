@@ -4,16 +4,15 @@ use axum::Json;
 use hrpg_shared::{
     Action, ChangeEvent, ChecklistItem, CreateChecklistItem, Entity, UpdateChecklistItem,
 };
-use sqlx::{Sqlite, QueryBuilder};
+use sqlx::{QueryBuilder, Sqlite};
 use uuid::Uuid;
 
 use crate::error::{AppError, AppResult};
 use crate::state::AppState;
 
-const RETURNING: &str =
-    "RETURNING id, card_id, content, done, position, created_at, updated_at";
+const RETURNING: &str = "RETURNING id, card_id, content, done, position, created_at, updated_at";
 
-/// Lista os itens de checklist de uma tarefa.
+/// Lista os itens de checklist de uma card.
 pub async fn list_checklist(
     State(state): State<AppState>,
     Path(card_id): Path<Uuid>,
@@ -29,13 +28,13 @@ pub async fn list_checklist(
     Ok(Json(items))
 }
 
-/// Lista todos os itens de checklist das tarefas de um projeto.
+/// Lista todos os itens de checklist dos cards de uma campanha.
 /// Usado pelo front para mostrar o progresso do checklist nos cards.
-pub async fn list_project_checklist(
+pub async fn list_campaign_checklist(
     State(state): State<AppState>,
     Path(campaign_id): Path<Uuid>,
 ) -> AppResult<Json<Vec<ChecklistItem>>> {
-    super::ensure_project(&state.pool, campaign_id).await?;
+    super::ensure_campaign(&state.pool, campaign_id).await?;
 
     let items = sqlx::query_as::<_, ChecklistItem>(
         "SELECT ci.id, ci.card_id, ci.content, ci.done, ci.position, ci.created_at, ci.updated_at \
@@ -51,8 +50,8 @@ pub async fn list_project_checklist(
     Ok(Json(items))
 }
 
-/// Lista todos os itens de checklist de todas as tarefas.
-/// Usado pela Agenda, que exibe tarefas de todos os projetos.
+/// Lista todos os itens de checklist de todas os cards.
+/// Usado pela Agenda, que exibe cards de todos os campanhas.
 pub async fn list_all_checklist(
     State(state): State<AppState>,
 ) -> AppResult<Json<Vec<ChecklistItem>>> {
@@ -72,7 +71,7 @@ pub async fn create_checklist_item(
     Path(card_id): Path<Uuid>,
     Json(payload): Json<CreateChecklistItem>,
 ) -> AppResult<(StatusCode, Json<ChecklistItem>)> {
-    let campaign_id = super::project_of_task(&state.pool, card_id).await?;
+    let campaign_id = super::campaign_of_card(&state.pool, card_id).await?;
 
     let content = payload.content.trim();
     if content.is_empty() {
@@ -118,7 +117,8 @@ pub async fn update_checklist_item(
     Path(id): Path<Uuid>,
     Json(payload): Json<UpdateChecklistItem>,
 ) -> AppResult<Json<ChecklistItem>> {
-    let mut qb = QueryBuilder::<Sqlite>::new("UPDATE checklist_items SET updated_at = CURRENT_TIMESTAMP");
+    let mut qb =
+        QueryBuilder::<Sqlite>::new("UPDATE checklist_items SET updated_at = CURRENT_TIMESTAMP");
 
     if let Some(content) = payload.content {
         let content = content.trim().to_string();
@@ -144,7 +144,7 @@ pub async fn update_checklist_item(
         .await?
         .ok_or(AppError::NotFound)?;
 
-    let campaign_id = super::project_of_task(&state.pool, item.card_id).await?;
+    let campaign_id = super::campaign_of_card(&state.pool, item.card_id).await?;
     state.publish(ChangeEvent::new(
         Entity::ChecklistItem,
         Action::Updated,
@@ -160,7 +160,7 @@ pub async fn delete_checklist_item(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
 ) -> AppResult<StatusCode> {
-    let campaign_id = super::project_of_checklist_item(&state.pool, id).await?;
+    let campaign_id = super::campaign_of_checklist_item(&state.pool, id).await?;
 
     let result = sqlx::query("DELETE FROM checklist_items WHERE id = $1")
         .bind(id)

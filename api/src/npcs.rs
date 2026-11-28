@@ -55,7 +55,7 @@ pub async fn get_sheet(
     State(state): State<AppState>,
     Path(card_id): Path<Uuid>,
 ) -> AppResult<Json<NpcSheet>> {
-    hrpg_core::project_of_task(&state.pool, card_id).await?;
+    hrpg_core::campaign_of_card(&state.pool, card_id).await?;
     Ok(Json(fetch_sheet(&state, card_id).await?))
 }
 
@@ -68,7 +68,7 @@ pub async fn upsert_sheet(
     Path(card_id): Path<Uuid>,
     Json(payload): Json<UpdateNpcSheet>,
 ) -> AppResult<Json<NpcSheet>> {
-    let campaign_id = hrpg_core::project_of_task(&state.pool, card_id).await?;
+    let campaign_id = hrpg_core::campaign_of_card(&state.pool, card_id).await?;
 
     let created = sqlx::query(
         "INSERT INTO npc_sheets (id, card_id) VALUES ($1, $2) \
@@ -282,7 +282,7 @@ pub async fn add_npc_spell(
     Path(card_id): Path<Uuid>,
     Json(payload): Json<AddNpcSpell>,
 ) -> AppResult<(StatusCode, Json<NpcSpell>)> {
-    let campaign_id = hrpg_core::project_of_task(&state.pool, card_id).await?;
+    let campaign_id = hrpg_core::campaign_of_card(&state.pool, card_id).await?;
 
     ensure_exists(&state, "spells", payload.spell_id).await?;
 
@@ -345,7 +345,7 @@ pub async fn update_npc_spell(
     qb.push(" WHERE id = ").push_bind(id);
     qb.build().execute(&state.pool).await?;
 
-    let campaign_id = hrpg_core::project_of_task(&state.pool, card_id).await?;
+    let campaign_id = hrpg_core::campaign_of_card(&state.pool, card_id).await?;
     let row = fetch_spell(&state, id).await?;
     state.publish(ChangeEvent::new(
         Entity::NpcSheet,
@@ -366,7 +366,7 @@ pub async fn delete_npc_spell(
         .execute(&state.pool)
         .await?;
 
-    let campaign_id = hrpg_core::project_of_task(&state.pool, card_id).await?;
+    let campaign_id = hrpg_core::campaign_of_card(&state.pool, card_id).await?;
     state.publish(ChangeEvent::new(
         Entity::NpcSheet,
         Action::Updated,

@@ -13,8 +13,8 @@ pub mod state;
 
 pub use config::{Config, TranslateConfig};
 pub use db::{
-    ensure_project, is_empty_object, project_of_checklist_item, project_of_comment,
-    project_of_task, push_translation, validate_catalog_translation,
+    campaign_of_card, campaign_of_checklist_item, campaign_of_comment, ensure_campaign,
+    is_empty_object, push_translation, validate_catalog_translation,
 };
 pub use error::{AppError, AppResult};
 pub use state::AppState;

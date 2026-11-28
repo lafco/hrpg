@@ -2,18 +2,18 @@ use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::Json;
 use hrpg_shared::{Action, ChangeEvent, CreateSection, Entity, Section, UpdateSection};
-use sqlx::{Sqlite, QueryBuilder};
+use sqlx::{QueryBuilder, Sqlite};
 use uuid::Uuid;
 
 use crate::error::{AppError, AppResult};
 use crate::state::AppState;
 
-/// Lista as seções de um projeto, ordenadas por `position`.
+/// Lista as seções de uma campanha, ordenadas por `position`.
 pub async fn list_sections(
     State(state): State<AppState>,
     Path(campaign_id): Path<Uuid>,
 ) -> AppResult<Json<Vec<Section>>> {
-    super::ensure_project(&state.pool, campaign_id).await?;
+    super::ensure_campaign(&state.pool, campaign_id).await?;
 
     let sections = sqlx::query_as::<_, Section>(
         "SELECT id, campaign_id, name, position, created_at, updated_at \
@@ -26,13 +26,13 @@ pub async fn list_sections(
     Ok(Json(sections))
 }
 
-/// Cria uma seção. Sem `position`, vai para o fim do projeto.
+/// Cria uma seção. Sem `position`, vai para o fim do campanha.
 pub async fn create_section(
     State(state): State<AppState>,
     Path(campaign_id): Path<Uuid>,
     Json(payload): Json<CreateSection>,
 ) -> AppResult<(StatusCode, Json<Section>)> {
-    super::ensure_project(&state.pool, campaign_id).await?;
+    super::ensure_campaign(&state.pool, campaign_id).await?;
 
     let name = payload.name.trim();
     if name.is_empty() {
@@ -110,18 +110,17 @@ pub async fn update_section(
     Ok(Json(section))
 }
 
-/// Remove uma seção. As tarefas dela ficam sem seção (`section_id = NULL`).
+/// Remove uma seção. As cards dela ficam sem seção (`section_id = NULL`).
 pub async fn delete_section(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
 ) -> AppResult<StatusCode> {
-    let campaign_id = sqlx::query_scalar::<_, Uuid>(
-        "DELETE FROM sections WHERE id = $1 RETURNING campaign_id",
-    )
-    .bind(id)
-    .fetch_optional(&state.pool)
-    .await?
-    .ok_or(AppError::NotFound)?;
+    let campaign_id =
+        sqlx::query_scalar::<_, Uuid>("DELETE FROM sections WHERE id = $1 RETURNING campaign_id")
+            .bind(id)
+            .fetch_optional(&state.pool)
+            .await?
+            .ok_or(AppError::NotFound)?;
 
     state.publish(ChangeEvent::new(
         Entity::Section,

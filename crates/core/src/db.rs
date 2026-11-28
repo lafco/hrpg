@@ -1,7 +1,7 @@
 //! Helpers de banco usados pelos dois lados da fronteira (núcleo e RPG).
 //!
-//! São consultas pequenas, sem regra de negócio: existência de projeto e
-//! projeto de uma tarefa/comentário/item de checklist. Ficam aqui para não
+//! São consultas pequenas, sem regra de negócio: existência de campanha e
+//! campanha de uma card/comentário/item de checklist. Ficam aqui para não
 //! duplicar SQL nem acoplar o crate do RPG a tabelas do núcleo.
 
 use sqlx::SqlitePool;
@@ -20,10 +20,7 @@ pub fn is_empty_object(value: &serde_json::Value) -> bool {
 /// Confere que a tradução de um catálogo só tem as chaves conhecidas daquele
 /// catálogo, e que cada uma é texto, lista ou objeto (a forma fina é conferida
 /// na hora de traduzir, contra o original).
-pub fn validate_catalog_translation(
-    value: &serde_json::Value,
-    allowed: &[&str],
-) -> AppResult<()> {
+pub fn validate_catalog_translation(value: &serde_json::Value, allowed: &[&str]) -> AppResult<()> {
     let object = value
         .as_object()
         .ok_or_else(|| AppError::BadRequest("tradução deve ser um objeto".into()))?;
@@ -60,8 +57,8 @@ pub fn push_translation(
     }
 }
 
-/// Garante que um projeto existe, devolvendo `404` caso contrário.
-pub async fn ensure_project(pool: &SqlitePool, campaign_id: Uuid) -> AppResult<()> {
+/// Garante que uma campanha existe, devolvendo `404` caso contrário.
+pub async fn ensure_campaign(pool: &SqlitePool, campaign_id: Uuid) -> AppResult<()> {
     let exists =
         sqlx::query_scalar::<_, bool>("SELECT EXISTS(SELECT 1 FROM campaigns WHERE id = $1)")
             .bind(campaign_id)
@@ -74,8 +71,8 @@ pub async fn ensure_project(pool: &SqlitePool, campaign_id: Uuid) -> AppResult<(
     Ok(())
 }
 
-/// Projeto de uma tarefa (para publicar eventos e validar).
-pub async fn project_of_task(pool: &SqlitePool, card_id: Uuid) -> AppResult<Uuid> {
+/// Projeto de uma card (para publicar eventos e validar).
+pub async fn campaign_of_card(pool: &SqlitePool, card_id: Uuid) -> AppResult<Uuid> {
     sqlx::query_scalar::<_, Uuid>("SELECT campaign_id FROM cards WHERE id = $1")
         .bind(card_id)
         .fetch_optional(pool)
@@ -84,7 +81,7 @@ pub async fn project_of_task(pool: &SqlitePool, card_id: Uuid) -> AppResult<Uuid
 }
 
 /// Projeto de um comentário.
-pub async fn project_of_comment(pool: &SqlitePool, comment_id: Uuid) -> AppResult<Uuid> {
+pub async fn campaign_of_comment(pool: &SqlitePool, comment_id: Uuid) -> AppResult<Uuid> {
     sqlx::query_scalar::<_, Uuid>(
         "SELECT t.campaign_id FROM comments c JOIN cards t ON t.id = c.card_id WHERE c.id = $1",
     )
@@ -95,7 +92,7 @@ pub async fn project_of_comment(pool: &SqlitePool, comment_id: Uuid) -> AppResul
 }
 
 /// Projeto de um item de checklist.
-pub async fn project_of_checklist_item(pool: &SqlitePool, item_id: Uuid) -> AppResult<Uuid> {
+pub async fn campaign_of_checklist_item(pool: &SqlitePool, item_id: Uuid) -> AppResult<Uuid> {
     sqlx::query_scalar::<_, Uuid>(
         "SELECT t.campaign_id FROM checklist_items ci \
          JOIN cards t ON t.id = ci.card_id WHERE ci.id = $1",

@@ -2,9 +2,9 @@ use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::Json;
 use hrpg_shared::{
-    Action, Category, ChangeEvent, CreateCategory, Entity, CardCategory, UpdateCategory,
+    Action, CardCategory, Category, ChangeEvent, CreateCategory, Entity, UpdateCategory,
 };
-use sqlx::{Sqlite, QueryBuilder};
+use sqlx::{QueryBuilder, Sqlite};
 use uuid::Uuid;
 
 use crate::error::{AppError, AppResult};
@@ -29,12 +29,12 @@ pub async fn list_categories(State(state): State<AppState>) -> AppResult<Json<Ve
     Ok(Json(categories))
 }
 
-/// Lista as categorias de um projeto (ordem alfabética).
-pub async fn list_project_categories(
+/// Lista as categorias de uma campanha (ordem alfabética).
+pub async fn list_campaign_categories(
     State(state): State<AppState>,
     Path(campaign_id): Path<Uuid>,
 ) -> AppResult<Json<Vec<Category>>> {
-    super::ensure_project(&state.pool, campaign_id).await?;
+    super::ensure_campaign(&state.pool, campaign_id).await?;
 
     let categories = sqlx::query_as::<_, Category>(
         "SELECT id, campaign_id, name, color, created_at, updated_at \
@@ -47,13 +47,13 @@ pub async fn list_project_categories(
     Ok(Json(categories))
 }
 
-/// Cria uma categoria no projeto.
+/// Cria uma categoria no campanha.
 pub async fn create_category(
     State(state): State<AppState>,
     Path(campaign_id): Path<Uuid>,
     Json(payload): Json<CreateCategory>,
 ) -> AppResult<(StatusCode, Json<Category>)> {
-    super::ensure_project(&state.pool, campaign_id).await?;
+    super::ensure_campaign(&state.pool, campaign_id).await?;
 
     let name = payload.name.trim();
     if name.is_empty() {
@@ -92,7 +92,8 @@ pub async fn update_category(
     Path(id): Path<Uuid>,
     Json(payload): Json<UpdateCategory>,
 ) -> AppResult<Json<Category>> {
-    let mut qb = QueryBuilder::<Sqlite>::new("UPDATE categories SET updated_at = CURRENT_TIMESTAMP");
+    let mut qb =
+        QueryBuilder::<Sqlite>::new("UPDATE categories SET updated_at = CURRENT_TIMESTAMP");
 
     if let Some(name) = payload.name {
         let name = name.trim().to_string();
@@ -148,7 +149,7 @@ pub async fn delete_category(
 }
 
 /// Lista todas as associações card <-> categoria.
-pub async fn list_task_categories(
+pub async fn list_card_categories(
     State(state): State<AppState>,
 ) -> AppResult<Json<Vec<CardCategory>>> {
     let rows =
@@ -164,17 +165,17 @@ pub async fn attach_category(
     State(state): State<AppState>,
     Path((card_id, category_id)): Path<(Uuid, Uuid)>,
 ) -> AppResult<StatusCode> {
-    let campaign_id = super::project_of_task(&state.pool, card_id).await?;
+    let campaign_id = super::campaign_of_card(&state.pool, card_id).await?;
 
-    let category_project =
+    let category_campaign =
         sqlx::query_scalar::<_, Uuid>("SELECT campaign_id FROM categories WHERE id = $1")
             .bind(category_id)
             .fetch_optional(&state.pool)
             .await?;
 
-    if category_project != Some(campaign_id) {
+    if category_campaign != Some(campaign_id) {
         return Err(AppError::BadRequest(
-            "categoria não pertence ao projeto do card".into(),
+            "categoria não pertence ao campanha do card".into(),
         ));
     }
 
@@ -201,7 +202,7 @@ pub async fn detach_category(
     State(state): State<AppState>,
     Path((card_id, category_id)): Path<(Uuid, Uuid)>,
 ) -> AppResult<StatusCode> {
-    let campaign_id = super::project_of_task(&state.pool, card_id).await?;
+    let campaign_id = super::campaign_of_card(&state.pool, card_id).await?;
 
     sqlx::query("DELETE FROM card_categories WHERE card_id = $1 AND category_id = $2")
         .bind(card_id)

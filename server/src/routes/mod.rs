@@ -1,12 +1,12 @@
+mod campaigns;
 mod canvas;
+mod cards;
 mod categories;
 mod checklist;
 mod comments;
 mod health;
 mod journal;
-mod campaigns;
 mod sections;
-mod cards;
 mod uploads;
 
 // Só o modo sem `embed` serve os arquivos do disco.
@@ -30,13 +30,13 @@ pub fn router(state: AppState) -> Router {
     let api = Router::new()
         .route(
             "/campaigns",
-            get(campaigns::list_projects).post(campaigns::create_project),
+            get(campaigns::list_campaigns).post(campaigns::create_campaign),
         )
         .route(
             "/campaigns/{campaign_id}",
-            get(campaigns::get_project)
-                .patch(campaigns::update_project)
-                .delete(campaigns::delete_project),
+            get(campaigns::get_campaign)
+                .patch(campaigns::update_campaign)
+                .delete(campaigns::delete_campaign),
         )
         .route(
             "/campaigns/{campaign_id}/sections",
@@ -44,14 +44,14 @@ pub fn router(state: AppState) -> Router {
         )
         .route(
             "/campaigns/{campaign_id}/cards",
-            get(cards::list_tasks).post(cards::create_task),
+            get(cards::list_cards).post(cards::create_card),
         )
-        .route("/cards", get(cards::list_all_tasks))
+        .route("/cards", get(cards::list_all_cards))
         .route("/categories", get(categories::list_categories))
-        .route("/task-categories", get(categories::list_task_categories))
+        .route("/task-categories", get(categories::list_card_categories))
         .route(
             "/campaigns/{campaign_id}/categories",
-            get(categories::list_project_categories).post(categories::create_category),
+            get(categories::list_campaign_categories).post(categories::create_category),
         )
         .route(
             "/categories/{category_id}",
@@ -64,7 +64,7 @@ pub fn router(state: AppState) -> Router {
         .route("/checklist-items", get(checklist::list_all_checklist))
         .route(
             "/campaigns/{campaign_id}/checklist-items",
-            get(checklist::list_project_checklist),
+            get(checklist::list_campaign_checklist),
         )
         .route(
             "/sections/{section_id}",
@@ -72,9 +72,9 @@ pub fn router(state: AppState) -> Router {
         )
         .route(
             "/cards/{card_id}",
-            get(cards::get_task)
-                .patch(cards::update_task)
-                .delete(cards::delete_task),
+            get(cards::get_card)
+                .patch(cards::update_card)
+                .delete(cards::delete_card),
         )
         .route(
             "/cards/{card_id}/comments",
@@ -175,9 +175,7 @@ pub fn router(state: AppState) -> Router {
     {
         let _ = &state;
         app = app.fallback(get(crate::embedded::serve));
-        return app
-            .layer(TraceLayer::new_for_http())
-            .with_state(state);
+        return app.layer(TraceLayer::new_for_http()).with_state(state);
     }
 
     #[cfg(not(feature = "embed"))]
@@ -311,5 +309,5 @@ async fn serve_manifest(file: std::path::PathBuf) -> Response {
 
 // Helpers de banco compartilhados com o vertical do RPG.
 pub use hrpg_core::{
-    ensure_project, project_of_checklist_item, project_of_comment, project_of_task,
+    campaign_of_card, campaign_of_checklist_item, campaign_of_comment, ensure_campaign,
 };

@@ -244,7 +244,7 @@ pub async fn duplicate_spell(
     Path(id): Path<Uuid>,
     Json(payload): Json<DuplicateSpell>,
 ) -> AppResult<(StatusCode, Json<Spell>)> {
-    hrpg_core::ensure_project(&state.pool, payload.campaign_tag_id).await?;
+    hrpg_core::ensure_campaign(&state.pool, payload.campaign_tag_id).await?;
 
     let spell = sqlx::query_as::<_, Spell>(
         "INSERT INTO spells ( \

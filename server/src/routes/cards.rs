@@ -3,17 +3,17 @@ use axum::http::StatusCode;
 use axum::Json;
 use chrono::Utc;
 use hrpg_shared::{
-    is_valid_recurrence_freq, next_occurrence, Action, ChangeEvent, CreateCard, Entity, Card,
+    is_valid_recurrence_freq, next_occurrence, Action, Card, ChangeEvent, CreateCard, Entity,
     UpdateCard,
 };
 use serde::Deserialize;
-use sqlx::{Sqlite, QueryBuilder};
+use sqlx::{QueryBuilder, Sqlite};
 use uuid::Uuid;
 
 use crate::error::{AppError, AppResult};
 use crate::state::AppState;
 
-/// Filtros da listagem de tarefas.
+/// Filtros da listagem de cards.
 #[derive(Debug, Default, Deserialize)]
 pub struct TaskFilter {
     /// Busca textual (full-text + substring no título), sem acento dos dois
@@ -24,15 +24,15 @@ pub struct TaskFilter {
     pub completed: Option<bool>,
 }
 
-/// Lista as tarefas de um projeto. Seções vêm primeiro (por `position`),
-/// tarefas sem seção (`inbox`) no topo; dentro de cada seção, por `position`.
+/// Lista os cards de uma campanha. Seções vêm primeiro (por `position`),
+/// cards sem seção (`inbox`) no topo; dentro de cada seção, por `position`.
 /// Aceita filtros de busca e conclusão.
-pub async fn list_tasks(
+pub async fn list_cards(
     State(state): State<AppState>,
     Path(campaign_id): Path<Uuid>,
     Query(filter): Query<TaskFilter>,
 ) -> AppResult<Json<Vec<Card>>> {
-    super::ensure_project(&state.pool, campaign_id).await?;
+    super::ensure_campaign(&state.pool, campaign_id).await?;
 
     let mut qb = QueryBuilder::<Sqlite>::new(
         "SELECT t.* \
@@ -68,8 +68,8 @@ pub async fn list_tasks(
     Ok(Json(cards))
 }
 
-/// Lista todas as tarefas de todos os projetos (para a Agenda).
-pub async fn list_all_tasks(State(state): State<AppState>) -> AppResult<Json<Vec<Card>>> {
+/// Lista todas os cards de todos os campanhas (para a Agenda).
+pub async fn list_all_cards(State(state): State<AppState>) -> AppResult<Json<Vec<Card>>> {
     let cards = sqlx::query_as::<_, Card>(
         "SELECT * FROM cards ORDER BY due_date NULLS LAST, due_position, created_at",
     )
@@ -79,22 +79,22 @@ pub async fn list_all_tasks(State(state): State<AppState>) -> AppResult<Json<Vec
     Ok(Json(cards))
 }
 
-/// Busca uma tarefa por id.
-pub async fn get_task(
+/// Busca uma card por id.
+pub async fn get_card(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
 ) -> AppResult<Json<Card>> {
-    let task = fetch_task(&state, id).await?;
-    Ok(Json(task))
+    let card = fetch_card(&state, id).await?;
+    Ok(Json(card))
 }
 
-/// Cria uma tarefa. Sem `position`, vai para o fim da seção alvo.
-pub async fn create_task(
+/// Cria uma card. Sem `position`, vai para o fim da seção alvo.
+pub async fn create_card(
     State(state): State<AppState>,
     Path(campaign_id): Path<Uuid>,
     Json(payload): Json<CreateCard>,
 ) -> AppResult<(StatusCode, Json<Card>)> {
-    super::ensure_project(&state.pool, campaign_id).await?;
+    super::ensure_campaign(&state.pool, campaign_id).await?;
 
     let title = payload.title.trim();
     if title.is_empty() {
@@ -106,9 +106,8 @@ pub async fn create_task(
     }
 
     if let Some(campaign_tag_id) = payload.campaign_tag_id {
-        super::ensure_project(&state.pool, campaign_tag_id).await?;
+        super::ensure_campaign(&state.pool, campaign_tag_id).await?;
     }
-
 
     if let Some(place_id) = payload.place_id {
         ensure_place_valid(&state, place_id, campaign_id, payload.campaign_tag_id, None).await?;
@@ -157,7 +156,7 @@ pub async fn create_task(
         },
     };
 
-    let task = sqlx::query_as::<_, Card>(
+    let card = sqlx::query_as::<_, Card>(
         "INSERT INTO cards \
             (id, campaign_id, campaign_tag_id, section_id, title, notes, due_date, position, \
              due_position, recurrence_freq, recurrence_interval, parent_card_id, \
@@ -187,31 +186,33 @@ pub async fn create_task(
         Entity::Card,
         Action::Created,
         Some(campaign_id),
-        task.id,
+        card.id,
     ));
 
-    Ok((StatusCode::CREATED, Json(task)))
+    Ok((StatusCode::CREATED, Json(card)))
 }
 
-/// Atualiza parcialmente uma tarefa. Mover de seção é feito aqui via
+/// Atualiza parcialmente uma card. Mover de seção é feito aqui via
 /// `section_id` + `position`; concluir/reabrir via `completed`.
-pub async fn update_task(
+pub async fn update_card(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
     Json(payload): Json<UpdateCard>,
 ) -> AppResult<Json<Card>> {
     // Carrega o estado atual (para validar e para 404).
-    let current = fetch_task(&state, id).await?;
+    let current = fetch_card(&state, id).await?;
 
     // Primeira conclusão: sem posição explícita, entra no topo da coluna Done.
     let completing = payload.completed == Some(true) && !current.completed;
 
-    // Concluir uma tarefa recorrente encerra a ocorrência atual e gera a
+    // Concluir uma card recorrente encerra a ocorrência atual e gera a
     // próxima como um novo card (veja o bloco após o UPDATE).
     let is_recurring_completion = completing;
 
-    // Migrar para outro projeto (troca de `campaign_id`): vai para a Inbox do destino.
-    let moving_project = payload.campaign_id.filter(|pid| *pid != current.campaign_id);
+    // Migrar para outro campanha (troca de `campaign_id`): vai para a Inbox do destino.
+    let moving_project = payload
+        .campaign_id
+        .filter(|pid| *pid != current.campaign_id);
 
     // Mudança de dia no calendário: sem `due_position` explícito, entra no fim
     // do novo dia (o board e a Agenda têm ordens independentes).
@@ -238,13 +239,15 @@ pub async fn update_task(
     }
     if let Some(monster_count) = payload.monster_count {
         if monster_count < 0 {
-            return Err(AppError::BadRequest("monstros não pode ser negativo".into()));
+            return Err(AppError::BadRequest(
+                "monstros não pode ser negativo".into(),
+            ));
         }
         qb.push(", monster_count = ").push_bind(monster_count);
     }
     if let Some(campaign_tag_id) = payload.campaign_tag_id {
         if let Some(pid) = campaign_tag_id {
-            super::ensure_project(&state.pool, pid).await?;
+            super::ensure_campaign(&state.pool, pid).await?;
         }
         qb.push(", campaign_tag_id = ").push_bind(campaign_tag_id);
     }
@@ -323,7 +326,8 @@ pub async fn update_task(
                     Some(value) => value,
                     None => current.campaign_tag_id,
                 };
-                ensure_place_valid(&state, pid, current.campaign_id, campaign_tag_id, Some(id)).await?;
+                ensure_place_valid(&state, pid, current.campaign_id, campaign_tag_id, Some(id))
+                    .await?;
             }
             qb.push(", place_id = ").push_bind(place_id);
         }
@@ -344,19 +348,21 @@ pub async fn update_task(
     // solto na Inbox. O local é reaproveitado quando o destino tem um card de
     // locais com o mesmo título.
     if let Some(campaign_id) = moving_project {
-        super::ensure_project(&state.pool, campaign_id).await?;
+        super::ensure_campaign(&state.pool, campaign_id).await?;
         let section_id = match current.section_id {
-            Some(section_id) => sqlx::query_scalar::<_, Uuid>(
-                "SELECT destino.id FROM sections origem \
+            Some(section_id) => {
+                sqlx::query_scalar::<_, Uuid>(
+                    "SELECT destino.id FROM sections origem \
                  JOIN sections destino ON lower(destino.name) = lower(origem.name) \
                  WHERE origem.id = $1 AND destino.campaign_id = $2 \
                  ORDER BY destino.position \
                  LIMIT 1",
-            )
-            .bind(section_id)
-            .bind(campaign_id)
-            .fetch_optional(&state.pool)
-            .await?,
+                )
+                .bind(section_id)
+                .bind(campaign_id)
+                .fetch_optional(&state.pool)
+                .await?
+            }
             None => None,
         };
         let position = sqlx::query_scalar::<_, f64>(
@@ -373,8 +379,9 @@ pub async fn update_task(
         // título nas colunas de locais (migrar entre campanhas do mesmo acervo);
         // sem equivalente, o encontro fica sem local.
         let place_id = match current.place_id {
-            Some(place) => sqlx::query_scalar::<_, Uuid>(
-                "SELECT destino.id FROM cards origem \
+            Some(place) => {
+                sqlx::query_scalar::<_, Uuid>(
+                    "SELECT destino.id FROM cards origem \
                  JOIN cards destino \
                    ON lower(trim(destino.title)) = lower(trim(origem.title)) \
                  JOIN sections secao ON secao.id = destino.section_id \
@@ -382,11 +389,12 @@ pub async fn update_task(
                    AND lower(secao.name) LIKE 'locais%' \
                  ORDER BY destino.position \
                  LIMIT 1",
-            )
-            .bind(place)
-            .bind(campaign_id)
-            .fetch_optional(&state.pool)
-            .await?,
+                )
+                .bind(place)
+                .bind(campaign_id)
+                .fetch_optional(&state.pool)
+                .await?
+            }
             None => None,
         };
         qb.push(", place_id = ").push_bind(place_id);
@@ -396,13 +404,13 @@ pub async fn update_task(
     qb.push(" WHERE id = ").push_bind(id);
     qb.push(" RETURNING *");
 
-    let task = qb
+    let card = qb
         .build_query_as::<Card>()
         .fetch_optional(&state.pool)
         .await?
         .ok_or(AppError::NotFound)?;
 
-    // Categorias pertencem ao projeto: ao migrar de projeto, o card perde as
+    // Categorias pertencem ao campanha: ao migrar de campanha, o card perde as
     // categorias antigas (que não existem no destino).
     if moving_project.is_some() {
         sqlx::query("DELETE FROM card_categories WHERE card_id = $1")
@@ -414,17 +422,17 @@ pub async fn update_task(
     state.publish(ChangeEvent::new(
         Entity::Card,
         Action::Updated,
-        Some(task.campaign_id),
-        task.id,
+        Some(card.campaign_id),
+        card.id,
     ));
 
-    // Concluir uma tarefa recorrente cria a próxima ocorrência como um novo
+    // Concluir uma card recorrente cria a próxima ocorrência como um novo
     // card, herdando os dados já atualizados (título, notas, seção, etc.) e
     // recebendo o próximo vencimento.
     if is_recurring_completion {
-        if let Some(freq) = task.recurrence_freq.as_deref() {
-            let anchor = task.due_date.unwrap_or_else(|| Utc::now().date_naive());
-            if let Some(next_due) = next_occurrence(anchor, freq, task.recurrence_interval) {
+        if let Some(freq) = card.recurrence_freq.as_deref() {
+            let anchor = card.due_date.unwrap_or_else(|| Utc::now().date_naive());
+            if let Some(next_due) = next_occurrence(anchor, freq, card.recurrence_interval) {
                 // O `id` vem de Rust: no SQLite não existe `DEFAULT
                 // gen_random_uuid()`.
                 let next = sqlx::query_as::<_, Card>(
@@ -464,21 +472,21 @@ pub async fn update_task(
         }
     }
 
-    // Ao migrar, avisa também o projeto de origem.
+    // Ao migrar, avisa também o campanha de origem.
     if moving_project.is_some() {
         state.publish(ChangeEvent::new(
             Entity::Card,
             Action::Updated,
             Some(current.campaign_id),
-            task.id,
+            card.id,
         ));
     }
 
-    Ok(Json(task))
+    Ok(Json(card))
 }
 
-/// Remove uma tarefa (cascata em comentários e checklist).
-pub async fn delete_task(
+/// Remove uma card (cascata em comentários e checklist).
+pub async fn delete_card(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
 ) -> AppResult<StatusCode> {
@@ -499,7 +507,7 @@ pub async fn delete_task(
     Ok(StatusCode::NO_CONTENT)
 }
 
-async fn fetch_task(state: &AppState, id: Uuid) -> AppResult<Card> {
+async fn fetch_card(state: &AppState, id: Uuid) -> AppResult<Card> {
     sqlx::query_as::<_, Card>("SELECT * FROM cards WHERE id = $1")
         .bind(id)
         .fetch_optional(&state.pool)
@@ -521,14 +529,15 @@ async fn ensure_section_in_project(
     .await?;
 
     if !exists {
-        return Err(AppError::BadRequest("seção não pertence ao projeto".into()));
+        return Err(AppError::BadRequest(
+            "seção não pertence ao campanha".into(),
+        ));
     }
     Ok(())
 }
 
-
-/// O local do encontro é um card do projeto do card ou da campanha dele (os
-/// encontros da Mesa moram no projeto interno e apontam para os locais da
+/// O local do encontro é um card do campanha do card ou da campanha dele (os
+/// encontros da Mesa moram no campanha interno e apontam para os locais da
 /// campanha etiquetada); o card não pode ser local de si mesmo. `card_id` é
 /// `None` na criação (o card ainda não existe).
 async fn ensure_place_valid(
@@ -544,10 +553,11 @@ async fn ensure_place_valid(
         ));
     }
 
-    let place_project = sqlx::query_scalar::<_, Uuid>("SELECT campaign_id FROM cards WHERE id = $1")
-        .bind(place_id)
-        .fetch_optional(&state.pool)
-        .await?;
+    let place_project =
+        sqlx::query_scalar::<_, Uuid>("SELECT campaign_id FROM cards WHERE id = $1")
+            .bind(place_id)
+            .fetch_optional(&state.pool)
+            .await?;
 
     let Some(place_project) = place_project else {
         return Err(AppError::BadRequest("local não existe".into()));
@@ -555,7 +565,7 @@ async fn ensure_place_valid(
 
     if place_project != campaign_id && Some(place_project) != campaign_tag_id {
         return Err(AppError::BadRequest(
-            "local não pertence ao projeto nem à campanha".into(),
+            "local não pertence ao campanha nem à campanha".into(),
         ));
     }
     Ok(())

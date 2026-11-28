@@ -1,22 +1,20 @@
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::Json;
-use hrpg_shared::{
-    Action, ChangeEvent, CreateCampaign, Entity, Campaign, UpdateCampaign,
-};
-use sqlx::{Sqlite, QueryBuilder};
+use hrpg_shared::{Action, Campaign, ChangeEvent, CreateCampaign, Entity, UpdateCampaign};
+use sqlx::{QueryBuilder, Sqlite};
 use uuid::Uuid;
 
 use crate::error::{AppError, AppResult};
 use crate::state::AppState;
 
-/// Paleta padrão para novos projetos (a cor escolhida é atribuída em rodízio).
-const PROJECT_COLORS: [&str; 8] = [
+/// Paleta padrão para novos campanhas (a cor escolhida é atribuída em rodízio).
+const CAMPAIGN_COLORS: [&str; 8] = [
     "#4f8cff", "#22c55e", "#f59e0b", "#ef4444", "#a855f7", "#14b8a6", "#ec4899", "#eab308",
 ];
 
-/// Lista os projetos ativos, ordenados por `position`.
-pub async fn list_projects(State(state): State<AppState>) -> AppResult<Json<Vec<Campaign>>> {
+/// Lista os campanhas ativos, ordenados por `position`.
+pub async fn list_campaigns(State(state): State<AppState>) -> AppResult<Json<Vec<Campaign>>> {
     let campaigns = sqlx::query_as::<_, Campaign>(
         "SELECT id, name, description, color, position, archived, is_notes, is_mesa, show_catalogs, created_at, updated_at \
          FROM campaigns WHERE archived = false ORDER BY position, created_at",
@@ -27,8 +25,8 @@ pub async fn list_projects(State(state): State<AppState>) -> AppResult<Json<Vec<
     Ok(Json(campaigns))
 }
 
-/// Cria um projeto. Sem `position`, vai para o fim da lista.
-pub async fn create_project(
+/// Cria uma campanha. Sem `position`, vai para o fim da lista.
+pub async fn create_campaign(
     State(state): State<AppState>,
     Json(payload): Json<CreateCampaign>,
 ) -> AppResult<(StatusCode, Json<Campaign>)> {
@@ -47,7 +45,7 @@ pub async fn create_project(
         None => default_color(&state).await?,
     };
 
-    let project = sqlx::query_as::<_, Campaign>(
+    let campaign = sqlx::query_as::<_, Campaign>(
         "INSERT INTO campaigns (id, name, description, color, position) \
          VALUES ($1, $2, $3, $4, $5) \
          RETURNING id, name, description, color, position, archived, is_notes, is_mesa, show_catalogs, created_at, updated_at",
@@ -62,7 +60,7 @@ pub async fn create_project(
 
     // Campanha nova já nasce com as colunas do acervo do livro (Background,
     // Classes, Locais…). NPCs, Encontros e equipamento não estão na lista: os
-    // dois primeiros vivem no projeto da Mesa e o item é do catálogo.
+    // dois primeiros vivem no campanha da Mesa e o item é do catálogo.
     // Toda campanha nova nasce com as colunas do acervo do livro.
     {
         for (position, name) in hrpg_shared::DND_SECTION_NAMES.iter().enumerate() {
@@ -70,7 +68,7 @@ pub async fn create_project(
                 "INSERT INTO sections (id, campaign_id, name, position) VALUES ($1, $2, $3, $4)",
             )
             .bind(Uuid::new_v4())
-            .bind(project.id)
+            .bind(campaign.id)
             .bind(*name)
             .bind(position as f64)
             .execute(&state.pool)
@@ -81,19 +79,19 @@ pub async fn create_project(
     state.publish(ChangeEvent::new(
         Entity::Campaign,
         Action::Created,
-        Some(project.id),
-        project.id,
+        Some(campaign.id),
+        campaign.id,
     ));
 
-    Ok((StatusCode::CREATED, Json(project)))
+    Ok((StatusCode::CREATED, Json(campaign)))
 }
 
-/// Busca um projeto por id (inclui arquivados).
-pub async fn get_project(
+/// Busca uma campanha por id (inclui arquivados).
+pub async fn get_campaign(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
 ) -> AppResult<Json<Campaign>> {
-    let project = sqlx::query_as::<_, Campaign>(
+    let campaign = sqlx::query_as::<_, Campaign>(
         "SELECT id, name, description, color, position, archived, is_notes, is_mesa, show_catalogs, created_at, updated_at \
          FROM campaigns WHERE id = $1",
     )
@@ -102,11 +100,11 @@ pub async fn get_project(
     .await?
     .ok_or(AppError::NotFound)?;
 
-    Ok(Json(project))
+    Ok(Json(campaign))
 }
 
-/// Atualiza parcialmente um projeto (inclui arquivar/desarquivar).
-pub async fn update_project(
+/// Atualiza parcialmente uma campanha (inclui arquivar/desarquivar).
+pub async fn update_campaign(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
     Json(payload): Json<UpdateCampaign>,
@@ -139,7 +137,7 @@ pub async fn update_project(
     qb.push(" WHERE id = ").push_bind(id);
     qb.push(" RETURNING id, name, description, color, position, archived, is_notes, is_mesa, show_catalogs, created_at, updated_at");
 
-    let project = qb
+    let campaign = qb
         .build_query_as::<Campaign>()
         .fetch_optional(&state.pool)
         .await?
@@ -148,16 +146,16 @@ pub async fn update_project(
     state.publish(ChangeEvent::new(
         Entity::Campaign,
         Action::Updated,
-        Some(project.id),
-        project.id,
+        Some(campaign.id),
+        campaign.id,
     ));
 
-    Ok(Json(project))
+    Ok(Json(campaign))
 }
 
-/// Remove um projeto e (por cascata) suas seções e tarefas. O projeto interno
+/// Remove uma campanha e (por cascata) suas seções e cards. A campanha interno
 /// da Mesa não sai: os NPCs e encontros vivem nele.
-pub async fn delete_project(
+pub async fn delete_campaign(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
 ) -> AppResult<StatusCode> {
@@ -168,7 +166,7 @@ pub async fn delete_project(
         .ok_or(AppError::NotFound)?;
     if is_mesa {
         return Err(AppError::BadRequest(
-            "o projeto interno da Mesa não pode ser removido".into(),
+            "o campanha interno da Mesa não pode ser removido".into(),
         ));
     }
 
@@ -192,16 +190,18 @@ pub async fn delete_project(
 }
 
 async fn next_position(state: &AppState) -> AppResult<f64> {
-    let next = sqlx::query_scalar::<_, f64>("SELECT CAST(COALESCE(MAX(position), 0) AS REAL) + 1 FROM campaigns")
-        .fetch_one(&state.pool)
-        .await?;
+    let next = sqlx::query_scalar::<_, f64>(
+        "SELECT CAST(COALESCE(MAX(position), 0) AS REAL) + 1 FROM campaigns",
+    )
+    .fetch_one(&state.pool)
+    .await?;
     Ok(next)
 }
 
-/// Cor padrão para um novo projeto, escolhida em rodízio pela paleta.
+/// Cor padrão para um novo campanha, escolhida em rodízio pela paleta.
 async fn default_color(state: &AppState) -> AppResult<String> {
     let count = sqlx::query_scalar::<_, i64>("SELECT COUNT(*) FROM campaigns")
         .fetch_one(&state.pool)
         .await?;
-    Ok(PROJECT_COLORS[(count as usize) % PROJECT_COLORS.len()].to_string())
+    Ok(CAMPAIGN_COLORS[(count as usize) % CAMPAIGN_COLORS.len()].to_string())
 }

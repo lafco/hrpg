@@ -21,7 +21,7 @@ pub async fn list_loot_items(
     State(state): State<AppState>,
     Path(card_id): Path<Uuid>,
 ) -> AppResult<Json<Vec<LootItem>>> {
-    hrpg_core::project_of_task(&state.pool, card_id).await?;
+    hrpg_core::campaign_of_card(&state.pool, card_id).await?;
 
     let query = format!(
         "SELECT {COLUMNS} FROM loot_items li \
@@ -45,7 +45,7 @@ pub async fn add_loot_item(
     Path(card_id): Path<Uuid>,
     Json(payload): Json<AddLootItem>,
 ) -> AppResult<(StatusCode, Json<LootItem>)> {
-    let campaign_id = hrpg_core::project_of_task(&state.pool, card_id).await?;
+    let campaign_id = hrpg_core::campaign_of_card(&state.pool, card_id).await?;
 
     let quantity = payload.quantity.unwrap_or(1);
     if quantity < 1 {
@@ -112,7 +112,7 @@ pub async fn update_loot_item(
         .await?
         .ok_or(AppError::NotFound)?;
 
-    let campaign_id = hrpg_core::project_of_task(&state.pool, card_id).await?;
+    let campaign_id = hrpg_core::campaign_of_card(&state.pool, card_id).await?;
     let row = fetch_row(&state, id).await?;
     refresh_total(&state, card_id, campaign_id).await?;
     Ok(Json(row))
@@ -130,7 +130,7 @@ pub async fn delete_loot_item(
             .await?;
     let card_id = card_id.ok_or(AppError::NotFound)?;
 
-    let campaign_id = hrpg_core::project_of_task(&state.pool, card_id).await?;
+    let campaign_id = hrpg_core::campaign_of_card(&state.pool, card_id).await?;
     refresh_total(&state, card_id, campaign_id).await?;
     Ok(StatusCode::NO_CONTENT)
 }

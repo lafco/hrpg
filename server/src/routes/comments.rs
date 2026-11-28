@@ -7,7 +7,7 @@ use uuid::Uuid;
 use crate::error::{AppError, AppResult};
 use crate::state::AppState;
 
-/// Lista os comentários de uma tarefa (mais antigos primeiro).
+/// Lista os comentários de uma card (mais antigos primeiro).
 pub async fn list_comments(
     State(state): State<AppState>,
     Path(card_id): Path<Uuid>,
@@ -29,7 +29,7 @@ pub async fn create_comment(
     Path(card_id): Path<Uuid>,
     Json(payload): Json<CreateComment>,
 ) -> AppResult<(StatusCode, Json<Comment>)> {
-    let campaign_id = super::project_of_task(&state.pool, card_id).await?;
+    let campaign_id = super::campaign_of_card(&state.pool, card_id).await?;
 
     let body = payload.body.trim();
     if body.is_empty() {
@@ -80,7 +80,7 @@ pub async fn update_comment(
     .await?
     .ok_or(AppError::NotFound)?;
 
-    let campaign_id = super::project_of_task(&state.pool, comment.card_id).await?;
+    let campaign_id = super::campaign_of_card(&state.pool, comment.card_id).await?;
     state.publish(ChangeEvent::new(
         Entity::Comment,
         Action::Updated,
@@ -96,7 +96,7 @@ pub async fn delete_comment(
     State(state): State<AppState>,
     Path(id): Path<Uuid>,
 ) -> AppResult<StatusCode> {
-    let campaign_id = super::project_of_comment(&state.pool, id).await?;
+    let campaign_id = super::campaign_of_comment(&state.pool, id).await?;
 
     let result = sqlx::query("DELETE FROM comments WHERE id = $1")
         .bind(id)
