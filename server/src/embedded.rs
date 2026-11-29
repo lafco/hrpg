@@ -15,12 +15,11 @@ struct Assets;
 
 /// Caminho de URL -> arquivo embutido.
 ///
-/// `/mobile` é a SPA do celular (arquivo separado) e `/` é o index; o resto
-/// cai no index para as rotas do SPA funcionarem no refresh.
+/// A raiz é o index; o resto cai no index para as rotas do SPA funcionarem no
+/// refresh.
 fn arquivo_para(caminho: &str) -> &str {
     match caminho.trim_start_matches('/') {
         "" => "index.html",
-        "mobile" | "mobile/" => "mobile.html",
         outro => outro,
     }
 }
