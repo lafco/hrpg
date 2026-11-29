@@ -276,7 +276,7 @@
       navigateCalendar(dRow, dCol);
       return;
     }
-    if (store.showJournal || store.showCanvas || store.showPlantas) return;
+    if (store.showJournal || store.showCanvas) return;
     if (!store.activeCampaignId) return;
     if (store.view === 'calendar') navigateCalendar(dRow, dCol);
     else navigateBoard(dCol, dRow);
@@ -470,7 +470,6 @@
     if (
       store.showGlobalCalendar ||
       store.showCanvas ||
-      store.showPlantas ||
       store.view !== 'board' ||
       store.activeCampaign?.is_notes
     ) {

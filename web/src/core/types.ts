@@ -53,14 +53,6 @@ export interface Card {
   recurrence_interval: number;
   /** Card pai (vínculo pai/filho); `null` = card raiz. */
   parent_id: string | null;
-  /** Planta a que o card pertence (módulo Plantas); `null` = sem vínculo. */
-  plant_id: string | null;
-  /** Fase do cultivo que gerou o card (`null` em cards manuais). */
-  plant_fase_id: string | null;
-  /** Origem do card na planta: `cultivo` (gerado pelo template) ou `cuidado` (manual). */
-  plant_origin: string;
-  /** Item do template de cultivo que gerou o card (`null` em cards manuais). */
-  cultivo_item_id: string | null;
   /** Monstros no combate (encontros da campanha); 0 nos demais cards. */
   monster_count: number;
   /** Resumo cacheado dos monstros ("3x Goblin, 1x Ogre"); vazio nos demais cards. */
@@ -125,8 +117,6 @@ export interface CreateCard {
   recurrence_interval?: number;
   /** Cria o card já como filho deste card. */
   parent_id?: string | null;
-  /** Planta a que o card pertence (módulo Plantas). */
-  plant_id?: string | null;
   position?: number;
   /** Ordem no dia do calendário; quando omitida, vai para o fim do dia. */
   due_position?: number;
@@ -161,12 +151,10 @@ export interface UpdateCard {
   recurrence_interval?: number;
   /** Card pai; `null` remove o vínculo (torna raiz). */
   parent_id?: string | null;
-  /** Planta do card; `null` remove o vínculo. */
-  plant_id?: string | null;
   /**
    * Move a tarefa para outro projeto: vai para a coluna do destino com o
    * mesmo nome da coluna atual (Encontros -> Encontros); sem equivalente, cai
-   * na Inbox. Planta e local do card são perdidos (são do projeto de origem).
+   * na Inbox.
    */
   campaign_id?: string;
   section_id?: string | null;
@@ -184,9 +172,6 @@ export type Entity =
   | 'canvas_node'
   | 'canvas_edge'
   | 'canvas_stroke'
-  | 'planta'
-  | 'planta_fase'
-  | 'planta_cultivo'
   | 'character'
   | 'character_entry'
   | 'monster'
@@ -1425,102 +1410,6 @@ export interface CreateCanvasStroke {
   points: number[];
   color?: string;
   width?: number;
-}
-
-// --- Plantas ----------------------------------------------------------------
-
-/** Uma planta: agrupa cards numa linha do tempo por dia. */
-export interface Planta {
-  id: string;
-  name: string;
-  /** Data de início informativa (rótulo "Dia +N" na timeline). */
-  start_date: string | null;
-  /** Fase atual do cultivo; fases anteriores não geram mais cards futuros. */
-  current_fase_id: string | null;
-  /** `true` quando a planta tem itens no template de cultivo. */
-  has_cultivo: boolean;
-  archived: boolean;
-  position: number;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface CreatePlanta {
-  name: string;
-  start_date?: string | null;
-  position?: number;
-}
-
-/** Campos ausentes são mantidos; `start_date: null` limpa a data de início. */
-export interface UpdatePlanta {
-  name?: string;
-  start_date?: string | null;
-  /** Fase atual do cultivo; `null` limpa. */
-  current_fase_id?: string | null;
-  archived?: boolean;
-  position?: number;
-}
-
-// --- Cultivo (fases e template de geração de cards) -------------------------
-
-/** Fase de um cultivo (ex.: plantar, germinar, florescer, colher). */
-export interface PlantaFase {
-  id: string;
-  planta_id: string;
-  name: string;
-  position: number;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface CreatePlantaFase {
-  name: string;
-  position?: number;
-}
-
-export interface UpdatePlantaFase {
-  name?: string;
-  position?: number;
-}
-
-/** Item do template de cultivo: um card gerado `offset_days` dias após o
- * início, repetido `recurrence_count` vezes no total, a cada
- * `recurrence_interval` dias. */
-export interface PlantaCultivo {
-  id: string;
-  planta_id: string;
-  fase_id: string;
-  title: string;
-  notes: string;
-  offset_days: number;
-  /** Dias entre repetições. */
-  recurrence_interval: number;
-  /** Quantidade total de cards (1 = ocorrência única). */
-  recurrence_count: number;
-  position: number;
-  created_at: string;
-  updated_at: string;
-}
-
-export interface CreatePlantaCultivo {
-  fase_id: string;
-  title: string;
-  notes?: string;
-  offset_days?: number;
-  recurrence_interval?: number;
-  recurrence_count?: number;
-  position?: number;
-}
-
-/** Campos ausentes são mantidos. */
-export interface UpdatePlantaCultivo {
-  fase_id?: string;
-  title?: string;
-  notes?: string;
-  offset_days?: number;
-  recurrence_interval?: number;
-  recurrence_count?: number;
-  position?: number;
 }
 
 // ---------------------------------------------------------------------------

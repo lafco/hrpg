@@ -7,17 +7,15 @@
   import type { Card } from '../types';
   import { attitudeLabel, npcIdentityLine, statusLabel } from '../npc.js';
 
-  let { task, mode = 'board', global = false, showProject = false, doneTarget = false, draggable = true, showNotes = false, sheetInline = false }: {
+  let { task, mode = 'board', global = false, showProject = false, doneTarget = false, draggable = true, sheetInline = false }: {
     task: Card;
     mode?: 'board' | 'calendar';
     global?: boolean;
     showProject?: boolean;
     /** Coluna Done: soltar um card aqui o conclui. */
     doneTarget?: boolean;
-    /** Desabilita arrastar (ex.: cards de cultivo, que têm dia fixo). */
+    /** Desabilita arrastar (ex.: cards da Mesa, que não têm ordem). */
     draggable?: boolean;
-    /** Mostra a nota do card truncada (timeline das plantas). */
-    showNotes?: boolean;
     /** Abre a ficha do NPC maximizada na lista, em vez de numa modal. */
     sheetInline?: boolean;
   } = $props();
@@ -49,11 +47,6 @@
   let menuTop = $state(0);
 
   const project = $derived(store.campaigns.find((p) => p.id === task.campaign_id) ?? null);
-  /** Cards do projeto Plantas não usam checklist nem cards filhos. */
-  const isPlantas = $derived(
-    store.plantasProject !== null && task.campaign_id === store.plantasProject.id,
-  );
-
   /** Cor do projeto (definida pelo usuário), usada para diferenciar os cards. */
   const projectColor = $derived(project?.color ?? 'var(--accent)');
   /** Rótulo do projeto no card. */
@@ -115,8 +108,8 @@
     !lean &&
       ((mode !== 'calendar' && !!task.due_date) ||
         !!task.recurrence_freq ||
-        (!isPlantas && checklist.length > 0) ||
-        (!isPlantas && children.length > 0)),
+        checklist.length > 0 ||
+        children.length > 0),
   );
 
   function onDragStart(event: DragEvent) {
@@ -481,7 +474,7 @@
     {#if task.recurrence_freq}
       <span class="badge repeat"><BadgeIcon type="repeat" />{recurrenceLabel}</span>
     {/if}
-    {#if !isPlantas && checklist.length > 0}
+    {#if checklist.length > 0}
       <button
         class="badge sub"
         bind:this={badgeEl}
@@ -492,7 +485,7 @@
         <BadgeIcon type="sub" />{doneChecklist}/{checklist.length}
       </button>
     {/if}
-    {#if !isPlantas && children.length > 0}
+    {#if children.length > 0}
       <button
         class="badge kids"
         class:blocked={kidsBlocked}
@@ -700,9 +693,7 @@
     <span class="project" style="--c: {projectColor}">{projectLabel}</span>
   {/if}
 
-  {#if showNotes && task.notes.trim()}
-    <p class="notes" title={task.notes}>{task.notes}</p>
-  {:else if lean && !npcCard && !encounter && task.notes.trim()}
+  {#if lean && !npcCard && !encounter && task.notes.trim()}
     <!-- Acervo da campanha: a nota é a descrição do card (facção, local…). -->
     <p class="notes" title={task.notes}>{notesPreview(task.notes)}</p>
   {/if}

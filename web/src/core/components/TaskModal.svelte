@@ -23,7 +23,6 @@
   let dueMonth = $state('');
   let dueYear = $state(String(currentYear));
   let sectionId = $state<string | null>(null);
-  let plantId = $state<string | null>(null);
   /** Local do encontro (`place_id`); `null` = encontro sem local. */
   let placeId = $state<string | null>(null);
   /**
@@ -48,13 +47,9 @@
   let datePickerEl = $state<HTMLInputElement | null>(null);
 
   const task = $derived(store.editingTask);
-  /** Cards de cultivo têm dia, planta e repetição fixos (definidos no template). */
-  const isCultivo = $derived(task?.plant_origin === 'cultivo');
   const sections = $derived(
     task ? store.sectionsOf(task.campaign_id) : [],
   );
-  /** Só mostra o seletor de planta em cards do projeto Plantas. */
-  const isPlantasTask = false;
   const checklist = $derived(task ? store.checklistOfTask(task.id) : []);
   const categories = $derived(task ? store.categoriesForProject(task.campaign_id) : []);
   const children = $derived(task ? store.childrenOfTask(task.id) : []);
@@ -261,7 +256,6 @@
         notes !== task.notes ||
         dueDateIso !== task.due_date ||
         sectionId !== task.section_id ||
-        plantId !== task.plant_id ||
         placeId !== task.place_id ||
         campaignId !== task.campaign_tag_id ||
         completed !== task.completed ||
@@ -295,7 +289,6 @@
       dueYear = String(currentYear);
     }
     sectionId = current.section_id;
-    plantId = current.plant_id;
     placeId = current.place_id;
     campaignId = current.campaign_tag_id;
     // O filtro é só da sessão do modal: sempre abre em "Todas as campanhas".
@@ -312,9 +305,7 @@
       title,
       notes,
       due_date: dueDay === '' && dueMonth === '' ? null : (dueDateIso ?? task.due_date),
-      // Cards do projeto Plantas não usam colunas: nem envia section_id.
-      ...(isPlantasTask ? {} : { section_id: sectionId }),
-      plant_id: plantId,
+      section_id: sectionId,
       ...(encounter ? { place_id: placeId } : {}),
       // A campanha do encontro é etiqueta: não move o card de acervo.
       ...(encounter ? { campaign_tag_id: campaignId } : {}),
@@ -529,7 +520,7 @@
       </header>
 
       <div class="body">
-        {#if !isPlantasTask && parentTask}
+        {#if parentTask}
           <button
             type="button"
             class="parent-link"
@@ -541,7 +532,7 @@
           </button>
         {/if}
 
-        {#if !isPlantasTask && !encounter}
+        {#if !encounter}
           <label>
             Coluna
             <Select
@@ -782,7 +773,7 @@
         {/if}
 
 
-        {#if !isPlantasTask && !encounter}
+        {#if !encounter}
           <section>
             <h3>Checklist</h3>
             <ul>

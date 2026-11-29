@@ -18,9 +18,6 @@ import type {
   ReconcileCharacterEntries,
   CreateNote,
   CreateJournalLink,
-  CreatePlanta,
-  CreatePlantaCultivo,
-  CreatePlantaFase,
   CreateCampaign,
   CreateSection,
   CreateCard,
@@ -49,9 +46,6 @@ import type {
   NpcSpell,
   Spell,
   SpellSummary,
-  Planta,
-  PlantaCultivo,
-  PlantaFase,
   Campaign,
   Section,
   Card,
@@ -73,9 +67,6 @@ import type {
   UpdateNote,
   UpdateNpcSheet,
   UpdateLootItem,
-  UpdatePlanta,
-  UpdatePlantaCultivo,
-  UpdatePlantaFase,
   UpdateCampaign,
   UpdateSection,
   UpdateCard,
@@ -386,32 +377,6 @@ export const api = {
   updateNpcSheet: (cardId: string, body: UpdateNpcSheet) =>
     request<NpcSheet>('PUT', `/npcs/${cardId}`, body),
 
-  // Plantas (linha do tempo)
-  listPlantas: () => request<Planta[]>('GET', '/plantas'),
-  createPlanta: (body: CreatePlanta) => request<Planta>('POST', '/plantas', body),
-  updatePlanta: (id: string, body: UpdatePlanta) =>
-    request<Planta>('PATCH', `/plantas/${id}`, body),
-  deletePlanta: (id: string) => request<void>('DELETE', `/plantas/${id}`),
-
-  // Cultivo (fases e template de geração de cards)
-  listFases: (plantaId: string) =>
-    request<PlantaFase[]>('GET', `/plantas/${plantaId}/fases`),
-  createFase: (plantaId: string, body: CreatePlantaFase) =>
-    request<PlantaFase>('POST', `/plantas/${plantaId}/fases`, body),
-  updateFase: (plantaId: string, faseId: string, body: UpdatePlantaFase) =>
-    request<PlantaFase>('PATCH', `/plantas/${plantaId}/fases/${faseId}`, body),
-  deleteFase: (plantaId: string, faseId: string) =>
-    request<void>('DELETE', `/plantas/${plantaId}/fases/${faseId}`),
-  listCultivos: (plantaId: string) =>
-    request<PlantaCultivo[]>('GET', `/plantas/${plantaId}/cultivos`),
-  createCultivo: (plantaId: string, body: CreatePlantaCultivo) =>
-    request<PlantaCultivo>('POST', `/plantas/${plantaId}/cultivos`, body),
-  updateCultivo: (plantaId: string, itemId: string, body: UpdatePlantaCultivo) =>
-    request<PlantaCultivo>('PATCH', `/plantas/${plantaId}/cultivos/${itemId}`, body),
-  deleteCultivo: (plantaId: string, itemId: string) =>
-    request<void>('DELETE', `/plantas/${plantaId}/cultivos/${itemId}`),
-  shiftPlanta: (plantaId: string, body: { days: number; fase_id?: string }) =>
-    request<Planta>('POST', `/plantas/${plantaId}/shift`, body),
 };
 
 /** URL do WebSocket de eventos, respeitando `VITE_API_BASE` e o token. */

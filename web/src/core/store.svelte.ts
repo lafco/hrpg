@@ -22,7 +22,6 @@ import type {
   Character,
   CharacterEntry,
   ChecklistItem,
-  CreatePlantaCultivo,
   ReconcileCharacterEntries,
   UpdateCharacter,
   UpdateCharacterEntry,
@@ -56,9 +55,6 @@ import type {
   NpcSheet,
   NpcSpell,
   UpdateNpcSheet,
-  Planta,
-  PlantaCultivo,
-  PlantaFase,
   Campaign,
   Section,
   Card,
@@ -66,9 +62,6 @@ import type {
   UpdateCanvasNode,
   UpdateCategory,
   UpdateChecklistItem,
-  UpdatePlanta,
-  UpdatePlantaCultivo,
-  UpdatePlantaFase,
   UpdateCampaign,
   UpdateCard,
 } from './types';
@@ -181,9 +174,6 @@ class Store {
   view = $state<'board' | 'calendar'>('board');
   /** Mantido por herança do planejador: este app não tem Agenda. */
   showGlobalCalendar = $state(false);
-  /** Mantido por herança do planejador: as plantas ficaram no kangen. */
-  showPlantas = $state(false);
-
   // --- Mapa mental (canvas) ---
   /**
    * Projeto de campanha com as colunas destravadas para edição. As colunas do
@@ -620,11 +610,6 @@ class Store {
     return this.allCampaigns.find((p) => p.is_notes) ?? null;
   }
 
-  /** Não existe neste app: a timeline de plantas ficou no kangen. */
-  get plantasProject(): Campaign | null {
-    return null;
-  }
-
   /** Projeto interno da Mesa: guarda NPCs e encontros, fora da sidebar e do board. */
   get mesaProject(): Campaign | null {
     return this.allCampaigns.find((p) => p.is_mesa) ?? null;
@@ -882,9 +867,6 @@ class Store {
 
   /** Herança do planejador: não existe Agenda neste app. */
   openGlobalCalendar(): void {}
-
-  /** Herança do planejador: as plantas ficaram no kangen. */
-  async openPlantas(): Promise<void> {}
 
   /** Tarefas com data de todos os projetos (o canvas usa como referência). */
   get visibleCalendarTasks(): Card[] {
@@ -3105,9 +3087,6 @@ class Store {
       event.entity === 'canvas_node' ||
       event.entity === 'canvas_edge' ||
       event.entity === 'canvas_stroke' ||
-      event.entity === 'planta' ||
-      event.entity === 'planta_fase' ||
-      event.entity === 'planta_cultivo' ||
       event.entity === 'character' ||
       event.entity === 'character_entry' ||
       event.entity === 'monster' ||
@@ -3363,7 +3342,6 @@ class Store {
       due_date?: string | null;
       campaign_tag_id?: string | null;
       parent_id?: string | null;
-      plant_id?: string | null;
     },
   ): Promise<Card | null> {
     const task = await this.run(() => api.createCard(projectId, input));
