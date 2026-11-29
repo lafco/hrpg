@@ -81,10 +81,10 @@
   );
 
   /**
-   * Card de campanha (perfil dnd): mostra só o título. O acervo é uma lista de
-   * referência, não uma tarefa com prazo, repetição ou categoria.
+   * Card de campanha: mostra só o título. O acervo é uma lista de referência,
+   * não uma tarefa com prazo, repetição ou categoria.
    */
-  const lean = $derived(store.profile === 'dnd');
+  const lean = true;
   /** Encontro de combate: mostra o resumo dos monstros e o local na lista. */
   const encounter = $derived(store.isEncounter(task));
   /** Local e região do encontro (o local é um card de "Locais" ou "Regiões"). */

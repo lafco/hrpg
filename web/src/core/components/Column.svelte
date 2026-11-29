@@ -34,7 +34,7 @@
    * já tem os antecedentes do próprio livro. Cards criados à mão continuam
    * aparecendo abaixo do catálogo.
    */
-  const catalogs = $derived(store.profile === 'dnd' && (project?.show_catalogs ?? true));
+  const catalogs = $derived(project?.show_catalogs ?? true);
 
   const isClassSection = $derived(
     !!section && catalogs && section.name.trim().toLowerCase() === 'classes',

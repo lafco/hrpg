@@ -73,7 +73,7 @@
    * outro lado do vínculo da ficha.
    */
   const linkedNpcs = $derived(
-    store.profile === 'dnd' && !npcCard && !encounter && task ? store.npcsLinkedTo(task.id) : [],
+    !npcCard && !encounter && task ? store.npcsLinkedTo(task.id) : [],
   );
   /** Seção do card aberto: separa um local ("NPCs aqui") de uma facção. */
   const cardSectionName = $derived(
@@ -576,12 +576,6 @@
               />
             </label>
           {/if}
-          {#if store.profile !== 'dnd'}
-            <label class="inline">
-              <input type="checkbox" checked={completed} onchange={toggleCompleted} />
-              Concluída
-            </label>
-          {/if}
         </div>
 
 
@@ -751,110 +745,8 @@
           </section>
         {/if}
 
-        {#if store.profile !== 'dnd'}
-        <label>
-          Vencimento
-          <div class="due-row">
-            <input
-              class="due-part"
-              type="text"
-              inputmode="numeric"
-              maxlength="2"
-              placeholder="dd"
-              aria-label="Dia"
-              value={dueDay}
-              disabled={isCultivo}
-              oninput={onDayInput}
-            />
-            <span class="sep">/</span>
-            <input
-              class="due-part"
-              type="text"
-              inputmode="numeric"
-              maxlength="2"
-              placeholder="mm"
-              aria-label="Mês"
-              bind:this={monthEl}
-              value={dueMonth}
-              disabled={isCultivo}
-              oninput={onMonthInput}
-            />
-            <span class="sep">/</span>
-            <input
-              class="due-part year"
-              type="text"
-              inputmode="numeric"
-              maxlength="4"
-              placeholder="aaaa"
-              aria-label="Ano"
-              bind:this={yearEl}
-              value={dueYear}
-              disabled={isCultivo}
-              oninput={onYearInput}
-            />
-            <button
-              type="button"
-              class="calendar-btn"
-              title="Escolher no calendário"
-              aria-label="Escolher no calendário"
-              disabled={isCultivo}
-              onclick={openCalendar}
-            >
-              <Icon name="calendar" size="1.05em" />
-            </button>
-            <input
-              class="calendar-input"
-              type="date"
-              tabindex="-1"
-              aria-hidden="true"
-              bind:this={datePickerEl}
-              value={dueDateIso ?? ''}
-              onchange={onPickDate}
-            />
-          </div>
-          {#if isCultivo}
-            <small class="hint">O dia vem do template de cultivo; edite o template para mudar.</small>
-          {/if}
-        </label>
 
-        {#if !isCultivo}
-          <label>
-            Repetição
-            <div class="repeat">
-              <Select
-                class="auto"
-                bind:value={recurrenceFreq}
-                ariaLabel="Repetição"
-                options={[
-                  { value: '', label: 'Nunca' },
-                  { value: 'daily', label: 'Diária' },
-                  { value: 'weekly', label: 'Semanal' },
-                  { value: 'monthly', label: 'Mensal' },
-                  { value: 'yearly', label: 'Anual' },
-                ]}
-              />
-              {#if recurrenceFreq}
-                <span class="every">a cada</span>
-                <input
-                  class="interval"
-                  type="number"
-                  min="1"
-                  bind:value={recurrenceInterval}
-                />
-                <span class="unit">{recurrenceUnit}</span>
-              {/if}
-            </div>
-            {#if recurrenceFreq}
-              <small class="hint"
-                >Ao concluir, este card é encerrado e um novo é criado para a próxima
-                ocorrência.</small
-              >
-            {/if}
-          </label>
-        {/if}
-        {/if}
-
-        {#if store.profile !== 'dnd' || (!npcCard && !encounter)}
+        {#if !npcCard && !encounter}
           <label>
             Notas
             <textarea
@@ -889,32 +781,8 @@
           </section>
         {/if}
 
-        {#if store.profile !== 'dnd'}
-          <div class="categories-field">
-            <span class="field-label">Categorias</span>
-            {#if categories.length > 0 && task}
-              <div class="category-chips">
-                {#each categories as category (category.id)}
-                  <button
-                    type="button"
-                    class="cat-chip"
-                    class:active={store.hasCategory(task.id, category.id)}
-                    style="--c: {category.color}"
-                    onclick={() => store.toggleTaskCategory(task.id, category.id)}
-                  >
-                    <span class="cat-dot"></span>{category.name}
-                  </button>
-                {/each}
-              </div>
-            {:else}
-              <small class="hint">
-                Crie categorias no menu do projeto (botão direito na barra lateral).
-              </small>
-            {/if}
-          </div>
-        {/if}
 
-        {#if !isPlantasTask && !encounter && store.profile !== 'dnd'}
+        {#if !isPlantasTask && !encounter}
           <section>
             <h3>Checklist</h3>
             <ul>
@@ -1093,17 +961,7 @@
     font-size: 12px;
   }
 
-  label.inline {
-    flex-direction: row;
-    align-items: center;
-    gap: 8px;
-    color: var(--text);
-    font-size: 14px;
-  }
 
-  label.inline input {
-    width: auto;
-  }
 
   /* Local do encontro: um select só, acima dos monstros. */
   .encounter-place {
@@ -1254,129 +1112,32 @@
   }
 
   /* Alinha o checkbox com a linha de texto do input (padding vertical de 7px). */
-  .title-row .inline {
-    padding-bottom: 7px;
-  }
 
-  .repeat {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
 
   /* Dropdown compacto: ocupa só o necessário e libera espaço para "a cada N". */
-  .repeat :global(.select) {
-    flex: 0 0 auto;
-  }
 
-  .repeat .every {
-    color: var(--muted);
-  }
 
-  .repeat .interval {
-    flex: 1 1 auto;
-    min-width: 72px;
-    max-width: 160px;
-  }
 
-  .repeat .unit {
-    color: var(--muted);
-  }
 
   .hint {
     margin-top: 2px;
     color: var(--muted);
   }
 
-  .categories-field {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
 
-  .field-label {
-    color: var(--muted);
-    font-size: 12px;
-  }
 
-  .category-chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
 
-  .cat-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    padding: 4px 9px;
-    border: 1px solid var(--border);
-    border-radius: 999px;
-    background: transparent;
-    font-size: 12px;
-  }
 
-  .cat-chip:hover {
-    border-color: var(--c);
-  }
 
-  .cat-chip.active {
-    border-color: var(--c);
-    background: color-mix(in srgb, var(--c) 22%, transparent);
-  }
 
-  .cat-dot {
-    width: 8px;
-    height: 8px;
-    flex: 0 0 auto;
-    border-radius: 50%;
-    background: var(--c);
-  }
 
-  .due-row {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    position: relative;
-  }
 
-  .due-part {
-    width: 46px;
-    text-align: center;
-  }
 
-  .due-part.year {
-    width: 64px;
-  }
 
-  .sep {
-    color: var(--muted);
-  }
 
-  .calendar-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    padding: 6px 8px;
-    color: var(--muted);
-  }
 
-  .calendar-btn:hover {
-    color: var(--text);
-  }
 
   /* Input nativo mantido renderizado (para `showPicker()`), mas invisível. */
-  .calendar-input {
-    position: absolute;
-    left: 0;
-    bottom: 0;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    border: none;
-    opacity: 0;
-    pointer-events: none;
-  }
 
   section h3 {
     margin: 0 0 6px;

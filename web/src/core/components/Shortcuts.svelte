@@ -29,18 +29,7 @@
   type HelpItem = [string, string];
   type HelpGroup = { title: string; items: HelpItem[] };
 
-  /** Atalhos da Agenda: só existe fora do RPG (módulo pessoal). */
-  const AGENDA_GROUP: HelpGroup = {
-    title: 'Agenda',
-    items: [
-      ['j / k', 'Card seguinte / anterior no dia'],
-      ['h / l', 'Dia anterior / seguinte'],
-      ['Enter', 'Abrir'],
-      ['x', 'Concluir / reabrir'],
-    ],
-  };
-
-  /** Atalhos da Mesa: só existem no perfil do RPG. */
+  /** Atalhos da Mesa. */
   const MESA_HELP_GROUP: HelpGroup = {
     title: 'Mesa (RPG)',
     items: [
@@ -84,8 +73,8 @@
     ],
   };
 
-  /** Atalhos das Notas: no RPG o `f` é só a grade, sem a última nota. */
-  function notesGroup(rpg: boolean): HelpGroup {
+  /** Atalhos das Notas. */
+  function notesGroup(): HelpGroup {
     return {
       title: 'Notas',
       items: [
@@ -94,13 +83,13 @@
         ['Enter', 'Abrir a nota focada'],
         ['n', 'Nova nota'],
         ['/', 'Comandos (/checklist, /data, /hora); em leitura, buscar na nota'],
-        ['@', 'Vincular card (no RPG, também ficha, monstro, magia ou item)'],
+        ['@', 'Vincular card, ficha, monstro, magia ou item'],
         ['Ctrl+F', 'Buscar na nota'],
         ['Ctrl+E', 'Ler / editar a nota aberta'],
         ['Ctrl+D', 'Marcar ou desmarcar bookmark'],
         ['Ctrl+B', 'Lista de bookmarks (j/k e Enter, ou clique)'],
         ['Alt+J / Alt+K', 'Bookmark seguinte / anterior (também Alt+↓ / Alt+↑)'],
-        ['f', rpg ? 'Grade de notas' : 'Última nota / grade'],
+        ['f', 'Grade de notas'],
         ['Esc', 'Sair do campo; na grade, voltar para a lista'],
       ],
     };
@@ -118,20 +107,18 @@
 
   /**
    * Layout do modal em 2 colunas x 2 linhas; o canto inferior direito empilha
-   * os grupos menores. Só entram os atalhos do perfil em exibição: fora do RPG
-   * não há Mesa, e no RPG não há Agenda nem Plantas.
+   * os grupos menores.
    */
-  function helpCells(rpg: boolean): HelpGroup[][] {
+  function helpCells(): HelpGroup[][] {
     const global: HelpGroup = {
       title: 'Global',
       items: [
         ['Ctrl+K', 'Command palette'],
         ['?', 'Ajuda'],
         ['/', 'Buscar (no board, termo/coluna filtra a coluna)'],
-        ['b', rpg ? 'Campanha: primeira / próxima' : 'Visão Board'],
+        ['b', 'Campanha: primeira / próxima'],
         ['c', 'Canvas'],
-        ...(rpg ? [] : ([['a', 'Visão Agenda'], ['p', 'Plantas']] as HelpItem[])),
-        ['f', rpg ? 'Notas: grade de notas' : 'Notas: última nota / grade'],
+        ['f', 'Notas: grade de notas'],
         ['n', 'Nova tarefa / anotação'],
         ['J / K', 'Projeto seguinte / anterior'],
         ['Ctrl+Z', 'Desfazer remoção'],
@@ -144,8 +131,6 @@
         ['j / k', 'Próximo / anterior'],
         ['h / l', 'Coluna anterior / próxima'],
         ['Enter', 'Abrir'],
-        // Card de campanha não se conclui: o acervo não tem coluna Done.
-        ...(rpg ? [] : ([['x', 'Concluir / reabrir']] as HelpItem[])),
         ['t', 'Checklist'],
         ['[ / ]', 'Seção anterior / próxima'],
         ['Delete', 'Remover'],
@@ -154,15 +139,13 @@
 
     return [
       [global],
-      rpg ? [card] : [card, AGENDA_GROUP],
+      [card],
       [CANVAS_GROUP],
-      rpg
-        ? [CHECKLIST_GROUP, notesGroup(true), MESA_HELP_GROUP, MODAL_GROUP]
-        : [CHECKLIST_GROUP, notesGroup(false), MODAL_GROUP],
+      [CHECKLIST_GROUP, notesGroup(), MESA_HELP_GROUP, MODAL_GROUP],
     ];
   }
 
-  const cells = $derived(helpCells(store.profile === 'dnd'));
+  const cells = $derived(helpCells());
 
   function isTyping(target: EventTarget | null): boolean {
     const el = target as HTMLElement | null;
@@ -588,38 +571,24 @@
         event.preventDefault();
         store.goToBoard();
         break;
-      case 'a':
-        // A Agenda não existe no RPG: a tecla só vale fora do perfil dnd.
-        if (store.profile === 'dnd') break;
-        event.preventDefault();
-        store.openGlobalCalendar();
-        break;
       case 'c':
         event.preventDefault();
         void store.openCanvas();
         break;
       case 'd':
-        // O `d` é o grupo PCs/NPCs, que só existe no RPG.
-        if (store.profile !== 'dnd') break;
+        // O `d` é o grupo PCs/NPCs.
         event.preventDefault();
         void store.focusMesaTabs(MESA_GROUPS.d);
         break;
-      case 'p':
-        // Fora do RPG o `p` é a visão Plantas.
-        if (store.profile === 'dnd') break;
-        event.preventDefault();
-        void store.openPlantas();
-        break;
       case 'z':
-        // No RPG o `z` é o grupo Itens/Magias/Bestiário; fora dele não há nada aqui.
-        if (store.profile !== 'dnd') break;
+        // O `z` é o grupo Itens/Magias/Bestiário.
         event.preventDefault();
         void store.focusMesaTabs(MESA_GROUPS.z);
         break;
       case 'e':
       case 's': {
         // O Canvas usa `e` (borracha): lá a tecla fica com ele.
-        if (store.profile !== 'dnd' || store.showCanvas) break;
+        if (store.showCanvas) break;
         const view = MESA_TABS[event.key];
         if (!view) break;
         event.preventDefault();
@@ -705,16 +674,6 @@
         if (task) {
           event.preventDefault();
           store.openTaskInProject(task.campaign_id, task.id);
-        }
-        break;
-      }
-      case 'x': {
-        // Card de campanha não se conclui: o acervo não tem coluna Done.
-        if (store.showCanvas || store.profile === 'dnd') break;
-        const task = selectedTask();
-        if (task) {
-          event.preventDefault();
-          store.toggleComplete(task);
         }
         break;
       }

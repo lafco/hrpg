@@ -245,80 +245,78 @@
         hint: project ? `Card · ${project}` : 'Card',
       });
     }
-    if (store.profile === 'dnd') {
-      for (const character of store.characters) {
-        targets.push({
-          kind: 'ficha',
-          id: character.id,
-          label: character.name,
-          alt: '',
-          hint: character.class ? `Ficha · ${character.class}` : 'Ficha',
-        });
-      }
-      for (const monster of store.bestiary) {
-        targets.push({
-          kind: 'monstro',
-          id: monster.id,
-          label: monsterName(monster),
-          alt: monster.name,
-          hint: `Monstro · ND ${monster.cr}`,
-        });
-      }
-      for (const spell of store.spells) {
-        targets.push({
-          kind: 'magia',
-          id: spell.id,
-          label: spellName(spell),
-          alt: spell.name,
-          hint: spell.level === 0 ? 'Magia · truque' : `Magia · ${spell.level}º nível`,
-        });
-      }
-      for (const item of store.items) {
-        targets.push({
-          kind: 'item',
-          id: item.id,
-          label: itemName(item),
-          alt: item.name,
-          hint: item.rarity ? `Item · ${item.rarity}` : 'Item',
-        });
-      }
-      for (const cls of store.classes) {
-        targets.push({
-          kind: 'classe',
-          id: cls.id,
-          label: className(cls),
-          alt: cls.name,
-          hint: `Classe · d${cls.hit_die}`,
-        });
-      }
-      for (const species of store.species) {
-        targets.push({
-          kind: 'especie',
-          id: species.id,
-          label: speciesName(species),
-          alt: species.name,
-          hint: 'Espécie',
-        });
-      }
-      for (const background of store.backgrounds) {
-        targets.push({
-          kind: 'antecedente',
-          id: background.id,
-          label: backgroundName(background),
-          alt: background.name,
-          hint: 'Antecedente',
-        });
-      }
-      for (const feat of store.feats) {
-        const category = featCategoryLabel(feat.category);
-        targets.push({
-          kind: 'talento',
-          id: feat.id,
-          label: featName(feat),
-          alt: feat.name,
-          hint: category ? `Talento · ${category}` : 'Talento',
-        });
-      }
+    for (const character of store.characters) {
+      targets.push({
+        kind: 'ficha',
+        id: character.id,
+        label: character.name,
+        alt: '',
+        hint: character.class ? `Ficha · ${character.class}` : 'Ficha',
+      });
+    }
+    for (const monster of store.bestiary) {
+      targets.push({
+        kind: 'monstro',
+        id: monster.id,
+        label: monsterName(monster),
+        alt: monster.name,
+        hint: `Monstro · ND ${monster.cr}`,
+      });
+    }
+    for (const spell of store.spells) {
+      targets.push({
+        kind: 'magia',
+        id: spell.id,
+        label: spellName(spell),
+        alt: spell.name,
+        hint: spell.level === 0 ? 'Magia · truque' : `Magia · ${spell.level}º nível`,
+      });
+    }
+    for (const item of store.items) {
+      targets.push({
+        kind: 'item',
+        id: item.id,
+        label: itemName(item),
+        alt: item.name,
+        hint: item.rarity ? `Item · ${item.rarity}` : 'Item',
+      });
+    }
+    for (const cls of store.classes) {
+      targets.push({
+        kind: 'classe',
+        id: cls.id,
+        label: className(cls),
+        alt: cls.name,
+        hint: `Classe · d${cls.hit_die}`,
+      });
+    }
+    for (const species of store.species) {
+      targets.push({
+        kind: 'especie',
+        id: species.id,
+        label: speciesName(species),
+        alt: species.name,
+        hint: 'Espécie',
+      });
+    }
+    for (const background of store.backgrounds) {
+      targets.push({
+        kind: 'antecedente',
+        id: background.id,
+        label: backgroundName(background),
+        alt: background.name,
+        hint: 'Antecedente',
+      });
+    }
+    for (const feat of store.feats) {
+      const category = featCategoryLabel(feat.category);
+      targets.push({
+        kind: 'talento',
+        id: feat.id,
+        label: featName(feat),
+        alt: feat.name,
+        hint: category ? `Talento · ${category}` : 'Talento',
+      });
     }
     return targets;
   });

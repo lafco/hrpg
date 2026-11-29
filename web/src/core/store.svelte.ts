@@ -60,7 +60,6 @@ import type {
   PlantaCultivo,
   PlantaFase,
   Campaign,
-  CampaignProfile,
   Section,
   Card,
   CardCategory,
@@ -289,12 +288,6 @@ class Store {
   /** Stat blocks dos monstros do combate (resumo de ataques nas linhas). */
   combatMonsters = $state<Record<string, Monster>>({});
 
-  /**
-   * Este app é o RPG: todo projeto é campanha. O campo continua no banco
-   * herdado (`campaigns.profile`) e some quando o schema virar `campaigns`.
-   */
-  profile = $state<CampaignProfile>('dnd');
-
   // --- Preferências de exibição (painel de Configurações) ---
   settingsOpen = $state(false);
   /** Ajuda de atalhos de teclado (botão da sidebar / tecla `?`). */
@@ -460,11 +453,6 @@ class Store {
       v === 'master' || v === 'player' ? v : null;
     const hexColor = (v: unknown): string | null =>
       typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v : null;
-    const profile = (v: unknown): CampaignProfile | null =>
-      v === 'me' || v === 'her' || v === 'dnd' ? v : null;
-
-    const savedProfile = profile(saved.profile);
-    if (savedProfile) this.profile = savedProfile;
 
     if (typeof saved.fontFamily === 'string') this.fontFamily = saved.fontFamily;
     if (typeof saved.fontSize === 'number') this.fontSize = saved.fontSize;
@@ -541,7 +529,6 @@ class Store {
       localStorage.setItem(
         PREFS_KEY,
         JSON.stringify({
-          profile: this.profile,
           fontFamily: this.fontFamily,
           fontSize: this.fontSize,
           fontWeight: this.fontWeight,
@@ -578,7 +565,6 @@ class Store {
 
   /** Restaura todas as preferências de exibição para os valores padrão. */
   resetPreferences(): void {
-    this.profile = 'me';
     this.fontFamily = 'noto-sans';
     this.fontSize = 12;
     this.fontWeight = 400;
@@ -616,24 +602,12 @@ class Store {
 
   /** Projetos visíveis no perfil ativo (inclui os compartilhados e Notas). */
   get visibleCampaigns(): Campaign[] {
-    return this.allCampaigns.filter((project) => this.isCampaignVisible(project));
-  }
-
-  /**
-   * Tudo no banco é deste app: o `profile` herdado não filtra mais nada (o
-   * campo some quando o schema virar `campaigns`).
-   */
-  private isVisibleInProfile(_owner: CampaignProfile, _isJournal = false): boolean {
-    return true;
-  }
-
-  private isCampaignVisible(project: Campaign): boolean {
-    return this.isVisibleInProfile(project.profile, project.is_notes);
+    return this.allCampaigns;
   }
 
   /** Canvas existentes. */
   get visibleCanvases(): Canvas[] {
-    return this.canvases.filter((canvas) => this.isVisibleInProfile(canvas.profile));
+    return this.canvases;
   }
 
   /** Canvas (mapa) em exibição. */
@@ -721,11 +695,10 @@ class Store {
     // Busca por coluna (`mage/class`): só a coluna pedida mostra cards.
     const scope = this.boardSearch.section;
     if (scope && scope.id !== sectionId) return [];
-    // No acervo da campanha (perfil dnd) não existe coluna Done: um card
-    // concluído antigo continuaria na coluna dele em vez de sumir.
-    const keepCompleted = this.profile === 'dnd';
+    // No acervo da campanha não existe coluna Done: um card concluído antigo
+    // continua na coluna dele em vez de sumir.
     return this.cards
-      .filter((t) => t.section_id === sectionId && (keepCompleted || !t.completed))
+      .filter((t) => t.section_id === sectionId)
       .sort((a, b) => a.position - b.position);
   }
 
@@ -861,10 +834,9 @@ class Store {
     return this.cards.find((t) => t.id === this.editingNpcTaskId) ?? null;
   }
 
-  /** Garante que o projeto selecionado continua visível. */
+  /** Garante que a campanha aberta existe; sem nenhuma, limpa o board. */
   private async ensureVisibleSelection(): Promise<void> {
-    const selected = this.activeCampaign;
-    if (selected && this.isCampaignVisible(selected)) return;
+    if (this.activeCampaign) return;
 
     const next = this.visibleCampaigns.find((p) => !p.is_notes && !p.is_mesa) ?? null;
     if (next) {
@@ -1094,7 +1066,6 @@ class Store {
    * com os campos de combate (monstros e loot) no modal.
    */
   isEncounter(task: Card): boolean {
-    if (this.profile !== 'dnd') return false;
     return task.section_id !== null && task.section_id === this.mesaSection('encontros')?.id;
   }
 
@@ -1103,7 +1074,6 @@ class Store {
    * NPC (resumo, história e stat block opcional).
    */
   isNpcCard(task: Card): boolean {
-    if (this.profile !== 'dnd') return false;
     return task.section_id !== null && task.section_id === this.mesaSection('npcs')?.id;
   }
 
@@ -1887,7 +1857,7 @@ class Store {
       if (!link.task_project_id) return true;
       return this.visibleCampaigns.some((project) => project.id === link.task_project_id);
     }
-    return this.profile === 'dnd';
+    return true;
   }
 
   /**
@@ -1905,7 +1875,7 @@ class Store {
       if (!task) return false;
       return this.visibleCampaigns.some((project) => project.id === task.campaign_id);
     }
-    return this.profile === 'dnd';
+    return true;
   }
 
   /**
@@ -2531,18 +2501,15 @@ class Store {
    */
   async loadNoteTargets(): Promise<void> {
     const jobs: Promise<void>[] = [this.loadNoteTasks()];
-    // Ficha e catálogos são acervo do perfil `dnd`: fora dele o `@` só lista os
-    // cards do perfil ativo.
-    if (this.profile === 'dnd') {
-      if (this.characters.length === 0) jobs.push(this.loadCharacters());
-      if (this.bestiary.length === 0) jobs.push(this.loadBestiary());
-      if (this.spells.length === 0) jobs.push(this.loadSpells());
-      if (!this.itemsLoaded) jobs.push(this.loadItems());
-      if (this.classes.length === 0) jobs.push(this.loadClasses());
-      if (this.species.length === 0) jobs.push(this.loadSpecies());
-      if (this.backgrounds.length === 0) jobs.push(this.loadBackgrounds());
-      if (this.feats.length === 0) jobs.push(this.loadFeats());
-    }
+    // O `@` das notas lista também fichas e catálogos do acervo.
+    if (this.characters.length === 0) jobs.push(this.loadCharacters());
+    if (this.bestiary.length === 0) jobs.push(this.loadBestiary());
+    if (this.spells.length === 0) jobs.push(this.loadSpells());
+    if (!this.itemsLoaded) jobs.push(this.loadItems());
+    if (this.classes.length === 0) jobs.push(this.loadClasses());
+    if (this.species.length === 0) jobs.push(this.loadSpecies());
+    if (this.backgrounds.length === 0) jobs.push(this.loadBackgrounds());
+    if (this.feats.length === 0) jobs.push(this.loadFeats());
     await Promise.all(jobs);
   }
 
@@ -2609,8 +2576,7 @@ class Store {
   }
 
   async createCanvas(name: string): Promise<Canvas | undefined> {
-    const profile = this.profile === 'shared' ? 'me' : this.profile;
-    const canvas = await this.run(() => api.createCanvas({ name, profile }));
+    const canvas = await this.run(() => api.createCanvas({ name, profile: 'dnd' }));
     if (!canvas) return undefined;
     this.canvases = [...this.canvases, canvas];
     await this.openCanvas(canvas.id);
@@ -2966,7 +2932,7 @@ class Store {
     this.setView('board');
     // Sem Inbox no acervo da campanha: o card novo vai para a primeira seção.
     this.pendingNewSectionId =
-      this.profile === 'dnd' && this.activeCampaignId
+      this.activeCampaignId
         ? (this.sectionsFor(this.activeCampaignId)[0]?.id ?? null)
         : null;
     this.pendingNewTask = true;
@@ -3003,7 +2969,7 @@ class Store {
     this.categories = result[3];
     this.cardCategories = result[4];
     // Os cards de campanha mostram dados da ficha de NPC (local, combatente).
-    if (this.profile === 'dnd') void this.loadNpcSheets();
+    void this.loadNpcSheets();
     if (this.selectedTaskId && !this.cards.some((t) => t.id === this.selectedTaskId)) {
       this.selectedTaskId = null;
     }
@@ -3272,10 +3238,6 @@ class Store {
     const updated = await this.run(() => api.updateCampaign(id, patch));
     if (!updated) return;
     this.allCampaigns = this.allCampaigns.map((p) => (p.id === updated.id ? updated : p));
-    // Mover o projeto para outro perfil pode ocultá-lo do perfil ativo.
-    if (this.activeCampaignId === updated.id && !this.isCampaignVisible(updated)) {
-      await this.ensureVisibleSelection();
-    }
   }
 
   async deleteCampaign(id: string): Promise<void> {

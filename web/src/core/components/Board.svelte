@@ -2,8 +2,6 @@
   import { store } from '../store.svelte.js';
   import { autofocus, composerKeys } from '../actions';
   import Column from './Column.svelte';
-  import Select from './Select.svelte';
-  import ViewSwitch from './ViewSwitch.svelte';
   import ProjectContextMenu from './ProjectContextMenu.svelte';
 
   let adding = $state(false);
@@ -14,17 +12,13 @@
 
   const project = $derived(store.activeCampaign);
   /**
-   * Campanha de RPG não tem Inbox nem Done: o acervo são as seções do tipo,
-   * o card não se conclui e não há filtro de status.
-   */
-  const dnd = $derived(store.profile === 'dnd');
-  /**
-   * Colunas do board: na campanha, NPCs e Encontros saem daqui porque a Mesa
-   * tem aba própria para cada um.
+   * Colunas do board: NPCs e Encontros saem daqui porque a Mesa tem aba própria
+   * para cada um. O acervo são as seções do tipo, o card não se conclui e não
+   * há filtro de status.
    */
   const sections = $derived(
     project
-      ? store.sectionsFor(project.id).filter((section) => !dnd || !store.isMesaSection(section))
+      ? store.sectionsFor(project.id).filter((section) => !store.isMesaSection(section))
       : [],
   );
   const hasFilters = $derived(
@@ -75,11 +69,6 @@
       <h1>{project.name}</h1>
       {#if project.description}<p class="desc">{project.description}</p>{/if}
     </div>
-    <div class="actions">
-      {#if store.profile !== 'dnd'}
-        <ViewSwitch />
-      {/if}
-    </div>
   </header>
 
   <div class="toolbar">
@@ -89,7 +78,7 @@
       data-search="page"
       bind:value={store.filters.q}
       oninput={onSearch}
-      placeholder={dnd ? 'Buscar cards…  (termo/coluna filtra a coluna)' : 'Buscar tarefas…'}
+      placeholder="Buscar cards…  (termo/coluna filtra a coluna)"
       aria-label="Buscar tarefas"
     />
     {#if scoped}
@@ -102,38 +91,19 @@
         coluna “{unknownScope}” não existe
       </span>
     {/if}
-    {#if !dnd}
-      <Select
-        class="auto"
-        bind:value={store.filters.status}
-        onchange={() => store.applyFilters()}
-        ariaLabel="Status das tarefas"
-        options={[
-          { value: 'all', label: 'Todas as tarefas' },
-          { value: 'open', label: 'Abertas' },
-          { value: 'completed', label: 'Concluídas' },
-        ]}
-      />
-    {/if}    {#if hasFilters}
+    {#if hasFilters}
       <button class="ghost" onclick={() => store.clearFilters()}>Limpar filtros</button>
     {/if}
   </div>
 
-  <div class="board" class:rpg={dnd}>
+  <div class="board rpg">
     {#if store.filters.status !== 'completed'}
-      {#if !dnd}
-        <Column section={null} />
-      {/if}
       {#each shownSections as section (section.id)}
         <Column {section} />
       {/each}
     {/if}
 
-    {#if !dnd && store.filters.status !== 'open'}
-      <Column done />
-    {/if}
-
-    {#if store.filters.status !== 'completed' && !scoped && (!dnd || store.sectionsEditable)}
+    {#if store.filters.status !== 'completed' && !scoped && store.sectionsEditable}
       <div class="add-section">
         {#if adding}
           <form onsubmit={submit}>
@@ -176,12 +146,6 @@
   }
 
   /* Seletor Board/Calendário alinhado à direita, na mesma linha do título. */
-  .actions {
-    display: flex;
-    flex: none;
-    align-items: center;
-    gap: 12px;
-  }
 
   h1 {
     margin: 0;

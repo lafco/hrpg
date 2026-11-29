@@ -1,7 +1,7 @@
 <script lang="ts">
   import { store } from '../store.svelte.js';
   import Icon from './Icon.svelte';
-  import type { Campaign, CampaignProfile } from '../types';
+  import type { Campaign } from '../types';
 
   let {
     project,
@@ -19,12 +19,6 @@
 
   /** Confirmação de remoção exibida no próprio menu (sem `confirm()` nativo). */
   let confirmingRemove = $state(false);
-
-  /** Move o projeto para outro perfil (ou o compartilha entre os dois). */
-  async function assignProfile(profile: CampaignProfile) {
-    await store.updateCampaign(project.id, { profile });
-    onclose();
-  }
 
   function removeProject() {
     confirmingRemove = true;
@@ -83,62 +77,31 @@
       </div>
     </div>
   {:else}
-    <div class="menu-label">Perfil do projeto</div>
     <button
-      role="menuitemradio"
-      aria-checked={project.profile === 'me'}
-      class:chosen={project.profile === 'me'}
-      onclick={() => void assignProfile('me')}
+      role="menuitemcheckbox"
+      aria-checked={store.sectionsEditable}
+      class:chosen={store.sectionsEditable}
+      onclick={() => {
+        store.toggleSectionsEditing(project.id);
+        onclose();
+      }}
     >
-      <span>Lindo</span>
-      {#if project.profile === 'me'}<span class="check">✓</span>{/if}
+      <Icon name="pencil" size="1em" /> Editar colunas
+      {#if store.sectionsEditable}<span class="check">✓</span>{/if}
     </button>
     <button
-      role="menuitemradio"
-      aria-checked={project.profile === 'her'}
-      class:chosen={project.profile === 'her'}
-      onclick={() => void assignProfile('her')}
+      role="menuitemcheckbox"
+      aria-checked={project.show_catalogs}
+      class:chosen={project.show_catalogs}
+      title="Mostra o catálogo do livro nas colunas Background, Species, Classes e Feats"
+      onclick={() => {
+        void store.updateCampaign(project.id, { show_catalogs: !project.show_catalogs });
+        onclose();
+      }}
     >
-      <span>Linda</span>
-      {#if project.profile === 'her'}<span class="check">✓</span>{/if}
+      <Icon name="book" size="1em" /> Catálogos do livro
+      {#if project.show_catalogs}<span class="check">✓</span>{/if}
     </button>
-    <button
-      role="menuitemradio"
-      aria-checked={project.profile === 'shared'}
-      class:chosen={project.profile === 'shared'}
-      onclick={() => void assignProfile('shared')}
-    >
-      <span>Compartilhado</span>
-      {#if project.profile === 'shared'}<span class="check">✓</span>{/if}
-    </button>
-
-    {#if project.profile === 'dnd'}
-      <button
-        role="menuitemcheckbox"
-        aria-checked={store.sectionsEditable}
-        class:chosen={store.sectionsEditable}
-        onclick={() => {
-          store.toggleSectionsEditing(project.id);
-          onclose();
-        }}
-      >
-        <Icon name="pencil" size="1em" /> Editar colunas
-        {#if store.sectionsEditable}<span class="check">✓</span>{/if}
-      </button>
-      <button
-        role="menuitemcheckbox"
-        aria-checked={project.show_catalogs}
-        class:chosen={project.show_catalogs}
-        title="Mostra o catálogo do livro nas colunas Background, Species, Classes e Feats"
-        onclick={() => {
-          void store.updateCampaign(project.id, { show_catalogs: !project.show_catalogs });
-          onclose();
-        }}
-      >
-        <Icon name="book" size="1em" /> Catálogos do livro
-        {#if project.show_catalogs}<span class="check">✓</span>{/if}
-      </button>
-    {/if}
 
     <div class="menu-sep"></div>
 
@@ -210,13 +173,6 @@
     color: var(--accent);
   }
 
-  .context-menu .menu-label {
-    padding: 6px 9px 4px;
-    color: var(--muted);
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-  }
 
   .context-menu .menu-sep {
     height: 1px;
