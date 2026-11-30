@@ -17,13 +17,6 @@ export const BOARD_SIZES: Record<string, SizePreset> = {
   comfortable: { pad: '14px', gap: '10px', font: '15px' },
 };
 
-/** Raio da borda dos balões (e dos chips de categoria). */
-export const BADGE_RADII: Record<string, string> = {
-  pill: '999px',
-  rounded: '6px',
-  square: '2px',
-};
-
 /** Largura/espacamento das seções (colunas do Board). */
 export interface SectionWidth {
   width: string;
@@ -108,10 +101,6 @@ export const ACCENT_PRESETS = [
 
 export interface Preferences {
   boardCardSize: string;
-  badgeStyle: string;
-  badgeRadius: string;
-  categoryStyle: string;
-  categoryRadius: string;
   fontSize: number;
   fontWeight: number;
   sectionWidth: string;
@@ -132,16 +121,6 @@ export function applyPreferences(root: HTMLElement, prefs: Preferences): void {
   root.style.setProperty('--board-card-pad', board.pad);
   root.style.setProperty('--board-card-gap', board.gap);
   root.style.setProperty('--board-card-font', board.font);
-
-  root.style.setProperty('--badge-radius', BADGE_RADII[prefs.badgeRadius] ?? '999px');
-  root.style.setProperty(
-    '--category-radius',
-    BADGE_RADII[prefs.categoryRadius] ?? '999px',
-  );
-  for (const style of ['outline', 'soft', 'solid', 'ghost']) {
-    root.classList.toggle(`badge-style-${style}`, prefs.badgeStyle === style);
-    root.classList.toggle(`category-style-${style}`, prefs.categoryStyle === style);
-  }
 
   // Seções (colunas do Board).
   const sectionWidth = SECTION_WIDTHS[prefs.sectionWidth] ?? SECTION_WIDTHS.normal;

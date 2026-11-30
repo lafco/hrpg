@@ -586,18 +586,6 @@
     word-break: break-word;
   }
 
-  /* Categorias ao lado direito do título, em tamanho menor. O visual de cada
-     chip (estilo/raio) é global e configurável em `app.css`/Configurações. */
-
-
-
-  /* Balão de categorias aberto pelo menu de contexto. */
-
-
-
-
-
-
 
 
 

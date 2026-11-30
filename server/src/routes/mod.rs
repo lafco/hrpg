@@ -1,7 +1,6 @@
 mod campaigns;
 mod canvas;
 mod cards;
-mod categories;
 mod checklist;
 mod comments;
 mod health;
@@ -47,20 +46,6 @@ pub fn router(state: AppState) -> Router {
             get(cards::list_cards).post(cards::create_card),
         )
         .route("/cards", get(cards::list_all_cards))
-        .route("/categories", get(categories::list_categories))
-        .route("/task-categories", get(categories::list_card_categories))
-        .route(
-            "/campaigns/{campaign_id}/categories",
-            get(categories::list_campaign_categories).post(categories::create_category),
-        )
-        .route(
-            "/categories/{category_id}",
-            patch(categories::update_category).delete(categories::delete_category),
-        )
-        .route(
-            "/cards/{card_id}/categories/{category_id}",
-            axum::routing::put(categories::attach_category).delete(categories::detach_category),
-        )
         .route("/checklist-items", get(checklist::list_all_checklist))
         .route(
             "/campaigns/{campaign_id}/checklist-items",

@@ -24,12 +24,6 @@
     confirmingRemove = true;
   }
 
-  /** Abre o gerenciador de categorias do projeto. */
-  function openCategories() {
-    store.categoryManagerProjectId = project.id;
-    onclose();
-  }
-
   async function confirmRemove() {
     const id = project.id;
     onclose();
@@ -101,12 +95,6 @@
     >
       <Icon name="book" size="1em" /> Catálogos do livro
       {#if project.show_catalogs}<span class="check">✓</span>{/if}
-    </button>
-
-    <div class="menu-sep"></div>
-
-    <button role="menuitem" onclick={openCategories}>
-      <Icon name="tag" size="1em" /> Categorias…
     </button>
 
     <div class="menu-sep"></div>

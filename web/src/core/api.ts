@@ -4,7 +4,6 @@ import type {
   CanvasGraph,
   CanvasNode,
   CanvasStroke,
-  Category,
   Character,
   CharacterEntry,
   ChecklistItem,
@@ -12,7 +11,6 @@ import type {
   CreateCanvasEdge,
   CreateCanvasNode,
   CreateCanvasStroke,
-  CreateCategory,
   CreateCharacter,
   CreateCharacterEntry,
   ReconcileCharacterEntries,
@@ -49,7 +47,6 @@ import type {
   Campaign,
   Section,
   Card,
-  CardCategory,
   UpdateCanvas,
   UpdateCanvasEdge,
   UpdateCharacter,
@@ -57,7 +54,6 @@ import type {
   UpdateCombat,
   UpdateCombatant,
   UpdateCanvasNode,
-  UpdateCategory,
   UpdateChecklistItem,
   UpdateDndClass,
   UpdateDndSpecies,
@@ -180,21 +176,6 @@ export const api = {
     request<Card>('POST', `/campaigns/${projectId}/cards`, body),
   updateCard: (id: string, body: UpdateCard) => request<Card>('PATCH', `/cards/${id}`, body),
   deleteCard: (id: string) => request<void>('DELETE', `/cards/${id}`),
-
-  // Categorias por projeto
-  listCategories: () => request<Category[]>('GET', '/categories'),
-  listProjectCategories: (projectId: string) =>
-    request<Category[]>('GET', `/campaigns/${projectId}/categories`),
-  createCategory: (projectId: string, body: CreateCategory) =>
-    request<Category>('POST', `/campaigns/${projectId}/categories`, body),
-  updateCategory: (id: string, body: UpdateCategory) =>
-    request<Category>('PATCH', `/categories/${id}`, body),
-  deleteCategory: (id: string) => request<void>('DELETE', `/categories/${id}`),
-  listCardCategories: () => request<CardCategory[]>('GET', '/task-categories'),
-  attachCategory: (cardId: string, categoryId: string) =>
-    request<void>('PUT', `/cards/${cardId}/categories/${categoryId}`),
-  detachCategory: (cardId: string, categoryId: string) =>
-    request<void>('DELETE', `/cards/${cardId}/categories/${categoryId}`),
 
   // Fase 4: checklist
   listChecklist: (cardId: string) =>

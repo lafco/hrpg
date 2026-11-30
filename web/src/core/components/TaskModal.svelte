@@ -14,14 +14,8 @@
       sozinho ao tocar num card. */
   let { focusTitle = true }: { focusTitle?: boolean } = $props();
 
-  /** Ano padrão do vencimento: usado quando o ano não é informado. */
-  const currentYear = new Date().getFullYear();
-
   let title = $state('');
   let notes = $state('');
-  let dueDay = $state('');
-  let dueMonth = $state('');
-  let dueYear = $state(String(currentYear));
   let sectionId = $state<string | null>(null);
   /** Local do encontro (`place_id`); `null` = encontro sem local. */
   let placeId = $state<string | null>(null);
@@ -35,23 +29,16 @@
    * campanhas. Não é salvo: só restringe o que aparece na lista.
    */
   let placeFilterId = $state<string | null>(null);
-  let completed = $state(false);
-  let recurrenceFreq = $state('');
-  let recurrenceInterval = $state(1);
 
   let newChecklist = $state('');
 
   let modalEl = $state<HTMLDivElement | null>(null);
-  let monthEl = $state<HTMLInputElement | null>(null);
-  let yearEl = $state<HTMLInputElement | null>(null);
-  let datePickerEl = $state<HTMLInputElement | null>(null);
 
   const task = $derived(store.editingTask);
   const sections = $derived(
     task ? store.sectionsOf(task.campaign_id) : [],
   );
   const checklist = $derived(task ? store.checklistOfTask(task.id) : []);
-  const categories = $derived(task ? store.categoriesForProject(task.campaign_id) : []);
   const children = $derived(task ? store.childrenOfTask(task.id) : []);
   const parentTask = $derived(
     task && task.parent_id ? (store.cards.find((t) => t.id === task.parent_id) ?? null) : null,
@@ -230,36 +217,14 @@
     if (!store.itemsLoaded) void store.loadItems();
   });
 
-  /** Vencimento efetivo em ISO (`yyyy-mm-dd`); `null` se o dia/mês estão vazios. */
-  const dueDateIso = $derived(buildIso());
-
-  /** Unidade textual da repetição por frequência: [singular, plural]. */
-  const recurrenceUnits: Record<string, [string, string]> = {
-    daily: ['dia', 'dias'],
-    weekly: ['semana', 'semanas'],
-    monthly: ['mês', 'meses'],
-    yearly: ['ano', 'anos'],
-  };
-
-  /** Unidade da repetição, singular/plural conforme o intervalo selecionado. */
-  const recurrenceUnit = $derived.by(() => {
-    const unit = recurrenceUnits[recurrenceFreq];
-    if (!unit) return '';
-    return (recurrenceInterval || 1) === 1 ? unit[0] : unit[1];
-  });
-
   /** Se algum campo principal foi alterado em relação à tarefa salva. */
   const dirty = $derived(
     task !== null &&
       (title !== task.title ||
         notes !== task.notes ||
-        dueDateIso !== task.due_date ||
         sectionId !== task.section_id ||
         placeId !== task.place_id ||
-        campaignId !== task.campaign_tag_id ||
-        completed !== task.completed ||
-        (recurrenceFreq === '' ? null : recurrenceFreq) !== task.recurrence_freq ||
-        recurrenceInterval !== task.recurrence_interval),
+        campaignId !== task.campaign_tag_id),
   );
 
   // Sincroniza os campos locais só ao abrir outra tarefa. Comparar por `id`
@@ -276,25 +241,11 @@
     syncedTaskId = current.id;
     title = current.title;
     notes = current.notes;
-    const due = current.due_date;
-    if (due) {
-      const [year, month, day] = due.split('-');
-      dueDay = day ?? '';
-      dueMonth = month ?? '';
-      dueYear = year ?? String(currentYear);
-    } else {
-      dueDay = '';
-      dueMonth = '';
-      dueYear = String(currentYear);
-    }
     sectionId = current.section_id;
     placeId = current.place_id;
     campaignId = current.campaign_tag_id;
     // O filtro é só da sessão do modal: sempre abre em "Todas as campanhas".
     placeFilterId = null;
-    completed = current.completed;
-    recurrenceFreq = current.recurrence_freq ?? '';
-    recurrenceInterval = current.recurrence_interval;
     newChecklist = '';
   });
 
@@ -303,14 +254,10 @@
     await store.updateCard(task.id, {
       title,
       notes,
-      due_date: dueDay === '' && dueMonth === '' ? null : (dueDateIso ?? task.due_date),
       section_id: sectionId,
       ...(encounter ? { place_id: placeId } : {}),
       // A campanha do encontro é etiqueta: não move o card de acervo.
       ...(encounter ? { campaign_tag_id: campaignId } : {}),
-      completed,
-      recurrence_freq: recurrenceFreq === '' ? null : recurrenceFreq,
-      recurrence_interval: recurrenceInterval,
     });
     store.closeTask();
   }
@@ -415,85 +362,6 @@
     if (!task) return;
     return escapeLayer(ESCAPE.sheet, () => void saveAndClose());
   });
-
-  /** Monta a data ISO (`yyyy-mm-dd`) a partir dos campos; `null` se inválida. */
-  function buildIso(): string | null {
-    if (dueDay === '' || dueMonth === '' || dueYear.length !== 4) return null;
-    const day = Number(dueDay);
-    const month = Number(dueMonth);
-    const year = Number(dueYear);
-    const date = new Date(year, month - 1, day);
-    if (
-      date.getFullYear() !== year ||
-      date.getMonth() !== month - 1 ||
-      date.getDate() !== day
-    ) {
-      return null;
-    }
-    const pad = (n: number) => String(n).padStart(2, '0');
-    return `${year}-${pad(month)}-${pad(day)}`;
-  }
-
-  /** Mantém apenas dígitos, limitando ao número de caracteres do campo. */
-  function onlyDigits(value: string, max: number): string {
-    return value.replace(/\D/g, '').slice(0, max);
-  }
-
-  function onDayInput(event: Event) {
-    const input = event.currentTarget as HTMLInputElement;
-    const value = onlyDigits(input.value, 2);
-    dueDay = value;
-    input.value = value;
-    // Avança para o mês ao completar 2 dígitos (ou ao digitar 4-9).
-    if (value.length === 2 || Number(value[0]) > 3) monthEl?.focus();
-  }
-
-  function onMonthInput(event: Event) {
-    const input = event.currentTarget as HTMLInputElement;
-    const value = onlyDigits(input.value, 2);
-    dueMonth = value;
-    input.value = value;
-    // Avança para o ano ao completar 2 dígitos (ou ao digitar 2-9).
-    if (value.length === 2 || Number(value[0]) > 1) yearEl?.focus();
-  }
-
-  function onYearInput(event: Event) {
-    const input = event.currentTarget as HTMLInputElement;
-    const value = onlyDigits(input.value, 4);
-    dueYear = value;
-    input.value = value;
-  }
-
-  /** Abre o seletor de calendário nativo. */
-  function openCalendar() {
-    const el = datePickerEl;
-    if (!el) return;
-    if (typeof el.showPicker === 'function') {
-      try {
-        el.showPicker();
-        return;
-      } catch {
-        // Alguns navegadores exigem que o gatilho seja um clique direto.
-      }
-    }
-    el.focus();
-    el.click();
-  }
-
-  /** Ao escolher no calendário nativo, distribui a data nos três campos. */
-  function onPickDate(event: Event) {
-    const input = event.currentTarget as HTMLInputElement;
-    if (!input.value) {
-      dueDay = '';
-      dueMonth = '';
-      dueYear = String(currentYear);
-      return;
-    }
-    const [year, month, day] = input.value.split('-');
-    dueDay = day ?? '';
-    dueMonth = month ?? '';
-    dueYear = year ?? String(currentYear);
-  }
 
 </script>
 

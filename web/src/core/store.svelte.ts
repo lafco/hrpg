@@ -17,7 +17,6 @@ import type {
   CanvasEdge,
   CanvasNode,
   CanvasStroke,
-  Category,
   ChangeEvent,
   Character,
   CharacterEntry,
@@ -58,9 +57,7 @@ import type {
   Campaign,
   Section,
   Card,
-  CardCategory,
   UpdateCanvasNode,
-  UpdateCategory,
   UpdateChecklistItem,
   UpdateCampaign,
   UpdateCard,
@@ -153,15 +150,9 @@ class Store {
   cards = $state<Card[]>([]);
   /** Itens de checklist de todas as tarefas do projeto (para os cards). */
   checklistItems = $state<ChecklistItem[]>([]);
-  /** Categorias de todos os projetos (os cards da Agenda vêm de vários). */
-  categories = $state<Category[]>([]);
-  /** Associações card <-> categoria de todos os projetos. */
-  cardCategories = $state<CardCategory[]>([]);
   /** Busca ativa do board (enviada na listagem de tarefas). */
   filters = $state<{ q: string }>({ q: '' });
   activeCampaignId = $state<string | null>(null);
-  /** Projeto cujo gerenciador de categorias está aberto (`null` = fechado). */
-  categoryManagerProjectId = $state<string | null>(null);
   // --- Mapa mental (canvas) ---
   /**
    * Projeto de campanha com as colunas destravadas para edição. As colunas do
@@ -274,13 +265,6 @@ class Store {
   fontSize = $state(12);
   fontWeight = $state(400);
   boardCardSize = $state<'compact' | 'normal' | 'comfortable'>('compact');
-  badgeStyle = $state<'outline' | 'soft' | 'solid' | 'ghost'>('soft');
-  badgeRadius = $state<'pill' | 'rounded' | 'square'>('rounded');
-  /** Estilo e raio dos chips de categoria exibidos nos cards. */
-  categoryStyle = $state<'outline' | 'soft' | 'solid' | 'ghost'>('soft');
-  categoryRadius = $state<'pill' | 'rounded' | 'square'>('pill');
-  /** Posição dos balões no card: abaixo do título ou ao lado dele. */
-  badgePlacement = $state<'below' | 'side'>('below');
   /** Largura das seções (colunas do Board). */
   sectionWidth = $state<'compact' | 'normal' | 'wide'>('compact');
   /** Espaçamento entre as colunas do Board. */
@@ -333,7 +317,6 @@ class Store {
   journalLastNoteId = $state<string | null>(null);
   /** Nota focada pela navegação hjkl na grade de notas. */
   journalNoteActiveId = $state<string | null>(null);
-  badgeIcon = $state<'line' | 'emoji' | 'none'>('line');
   editingTaskId = $state<string | null>(null);
   /** Card selecionado para navegação e ações por teclado. */
   selectedTaskId = $state<string | null>(null);
@@ -378,14 +361,6 @@ class Store {
 
     const size = (v: unknown): 'compact' | 'normal' | 'comfortable' | null =>
       v === 'compact' || v === 'normal' || v === 'comfortable' ? v : null;
-    const style = (v: unknown): 'outline' | 'soft' | 'solid' | 'ghost' | null =>
-      v === 'outline' || v === 'soft' || v === 'solid' || v === 'ghost' ? v : null;
-    const radius = (v: unknown): 'pill' | 'rounded' | 'square' | null =>
-      v === 'pill' || v === 'rounded' || v === 'square' ? v : null;
-    const placement = (v: unknown): 'below' | 'side' | null =>
-      v === 'below' || v === 'side' ? v : null;
-    const icon = (v: unknown): 'line' | 'emoji' | 'none' | null =>
-      v === 'line' || v === 'emoji' || v === 'none' ? v : null;
     const sectionSize = (v: unknown): 'compact' | 'normal' | 'wide' | null =>
       v === 'compact' || v === 'normal' || v === 'wide' ? v : null;
     const columnGap = (
@@ -413,18 +388,6 @@ class Store {
     if (typeof saved.fontWeight === 'number') this.fontWeight = saved.fontWeight;
     const board = size(saved.boardCardSize);
     if (board) this.boardCardSize = board;
-    const badge = style(saved.badgeStyle);
-    if (badge) this.badgeStyle = badge;
-    const badgeR = radius(saved.badgeRadius);
-    if (badgeR) this.badgeRadius = badgeR;
-    const categorySt = style(saved.categoryStyle);
-    if (categorySt) this.categoryStyle = categorySt;
-    const categoryR = radius(saved.categoryRadius);
-    if (categoryR) this.categoryRadius = categoryR;
-    const badgeI = icon(saved.badgeIcon);
-    if (badgeI) this.badgeIcon = badgeI;
-    const badgeP = placement(saved.badgePlacement);
-    if (badgeP) this.badgePlacement = badgeP;
     const sectionW = sectionSize(saved.sectionWidth);
     if (sectionW) this.sectionWidth = sectionW;
     const columnGapChoice = columnGap(saved.sectionColumnGap);
@@ -470,12 +433,6 @@ class Store {
           fontSize: this.fontSize,
           fontWeight: this.fontWeight,
           boardCardSize: this.boardCardSize,
-          badgeStyle: this.badgeStyle,
-          badgeRadius: this.badgeRadius,
-          categoryStyle: this.categoryStyle,
-          categoryRadius: this.categoryRadius,
-          badgeIcon: this.badgeIcon,
-          badgePlacement: this.badgePlacement,
           sectionWidth: this.sectionWidth,
           sectionColumnGap: this.sectionColumnGap,
           sectionSurface: this.sectionSurface,
@@ -499,12 +456,6 @@ class Store {
     this.fontSize = 12;
     this.fontWeight = 400;
     this.boardCardSize = 'compact';
-    this.badgeStyle = 'soft';
-    this.badgeRadius = 'rounded';
-    this.categoryStyle = 'soft';
-    this.categoryRadius = 'pill';
-    this.badgeIcon = 'line';
-    this.badgePlacement = 'below';
     this.sectionWidth = 'compact';
     this.sectionColumnGap = 'compact';
     this.sectionSurface = 'panel';
@@ -619,30 +570,6 @@ class Store {
       .sort((a, b) => a.position - b.position);
   }
 
-  /** Categorias de um projeto, em ordem alfabética. */
-  categoriesForProject(projectId: string): Category[] {
-    return this.categories
-      .filter((category) => category.campaign_id === projectId)
-      .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
-  }
-
-  /** Categorias aplicadas a um card. */
-  categoriesOfTask(cardId: string): Category[] {
-    const ids = new Set(
-      this.cardCategories.filter((tc) => tc.card_id === cardId).map((tc) => tc.category_id),
-    );
-    return this.categories
-      .filter((category) => ids.has(category.id))
-      .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
-  }
-
-  /** Se uma categoria está aplicada ao card. */
-  hasCategory(cardId: string, categoryId: string): boolean {
-    return this.cardCategories.some(
-      (tc) => tc.card_id === cardId && tc.category_id === categoryId,
-    );
-  }
-
   private async run<T>(fn: () => Promise<T>): Promise<T | undefined> {
     this.error = null;
     try {
@@ -663,7 +590,6 @@ class Store {
     this.allCampaigns = campaigns;
     void this.loadCanvases();
     void this.loadCharacters();
-    await this.loadCategories();
     // A Mesa é a tela de entrada: abre mesmo sem campanha criada.
     await this.openMesa();
   }
@@ -2805,8 +2731,6 @@ class Store {
         api.listSections(pid),
         api.listTasks(pid, this.taskQuery()),
         api.listProjectChecklist(pid),
-        api.listCategories(),
-        api.listCardCategories(),
       ]),
     );
     if (!result) return;
@@ -2814,8 +2738,6 @@ class Store {
     this.sectionCache = { ...this.sectionCache, [pid]: result[0] };
     this.cards = this.hidePending(result[1]);
     this.checklistItems = this.hidePendingChecklist(result[2]);
-    this.categories = result[3];
-    this.cardCategories = result[4];
     // Os cards de campanha mostram dados da ficha de NPC (local, combatente).
     void this.loadNpcSheets();
     if (this.selectedTaskId && !this.cards.some((t) => t.id === this.selectedTaskId)) {
@@ -3059,16 +2981,6 @@ class Store {
     }
   }
 
-  /** Carrega categorias e associações de todos os projetos. */
-  async loadCategories(): Promise<void> {
-    const result = await this.run(() =>
-      Promise.all([api.listCategories(), api.listCardCategories()]),
-    );
-    if (!result) return;
-    this.categories = result[0];
-    this.cardCategories = result[1];
-  }
-
   async createCampaign(name: string): Promise<void> {
     const project = await this.run(() => api.createCampaign({ name, profile: 'dnd' }));
     if (!project) return;
@@ -3091,13 +3003,6 @@ class Store {
     if (!done) return;
 
     this.allCampaigns = this.allCampaigns.filter((p) => p.id !== id);
-    const removedCategories = new Set(
-      this.categories.filter((c) => c.campaign_id === id).map((c) => c.id),
-    );
-    this.categories = this.categories.filter((c) => c.campaign_id !== id);
-    this.cardCategories = this.cardCategories.filter(
-      (tc) => !removedCategories.has(tc.category_id),
-    );
     if (this.activeCampaignId === id) {
       const next = this.visibleCampaigns.find((p) => !p.is_notes && !p.is_mesa);
       if (next) {
@@ -3108,55 +3013,6 @@ class Store {
         this.cards = [];
       }
     }
-  }
-
-  // --- Categorias (por projeto) ---------------------------------------------
-
-  /** Cria uma categoria no projeto informado e devolve a criada. */
-  async createCategory(
-    projectId: string,
-    name: string,
-    color?: string,
-  ): Promise<Category | undefined> {
-    const category = await this.run(() =>
-      api.createCategory(projectId, color ? { name, color } : { name }),
-    );
-    if (!category) return undefined;
-    this.categories = [...this.categories, category];
-    return category;
-  }
-
-  async updateCategory(id: string, patch: UpdateCategory): Promise<void> {
-    const updated = await this.run(() => api.updateCategory(id, patch));
-    if (!updated) return;
-    this.categories = this.categories.map((c) => (c.id === updated.id ? updated : c));
-  }
-
-  async deleteCategory(id: string): Promise<void> {
-    const done = await this.run(async () => {
-      await api.deleteCategory(id);
-      return true;
-    });
-    if (!done) return;
-    this.categories = this.categories.filter((c) => c.id !== id);
-    this.cardCategories = this.cardCategories.filter((tc) => tc.category_id !== id);
-  }
-
-  /** Aplica/remove uma categoria do card. */
-  async toggleTaskCategory(cardId: string, categoryId: string): Promise<void> {
-    const attached = this.hasCategory(cardId, categoryId);
-    const done = await this.run(async () => {
-      if (attached) await api.detachCategory(cardId, categoryId);
-      else await api.attachCategory(cardId, categoryId);
-      return true;
-    });
-    if (!done) return;
-
-    this.cardCategories = attached
-      ? this.cardCategories.filter(
-          (tc) => !(tc.card_id === cardId && tc.category_id === categoryId),
-        )
-      : [...this.cardCategories, { card_id: cardId, category_id: categoryId }];
   }
 
   async createSection(name: string): Promise<void> {

@@ -303,7 +303,6 @@ pub enum Entity {
     Campaign,
     Section,
     Card,
-    Category,
     Comment,
     ChecklistItem,
     Journal,
@@ -353,43 +352,6 @@ impl ChangeEvent {
             id,
         }
     }
-}
-
-// ---------------------------------------------------------------------------
-// Category (categoria)
-// ---------------------------------------------------------------------------
-
-/// Categoria de um projeto, aplicável aos cards dele.
-#[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
-pub struct Category {
-    pub id: Uuid,
-    pub campaign_id: Uuid,
-    pub name: String,
-    pub color: String,
-    pub created_at: DateTime<Utc>,
-    pub updated_at: DateTime<Utc>,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-pub struct CreateCategory {
-    pub name: String,
-    #[serde(default)]
-    pub color: Option<String>,
-}
-
-#[derive(Debug, Clone, Default, Deserialize)]
-pub struct UpdateCategory {
-    #[serde(default)]
-    pub name: Option<String>,
-    #[serde(default)]
-    pub color: Option<String>,
-}
-
-/// Associação card <-> categoria.
-#[derive(Debug, Clone, Serialize, Deserialize, sqlx::FromRow)]
-pub struct CardCategory {
-    pub card_id: Uuid,
-    pub category_id: Uuid,
 }
 
 // ---------------------------------------------------------------------------

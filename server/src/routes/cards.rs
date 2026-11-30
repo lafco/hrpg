@@ -410,15 +410,6 @@ pub async fn update_card(
         .await?
         .ok_or(AppError::NotFound)?;
 
-    // Categorias pertencem ao campanha: ao migrar de campanha, o card perde as
-    // categorias antigas (que não existem no destino).
-    if moving_project.is_some() {
-        sqlx::query("DELETE FROM card_categories WHERE card_id = $1")
-            .bind(id)
-            .execute(&state.pool)
-            .await?;
-    }
-
     state.publish(ChangeEvent::new(
         Entity::Card,
         Action::Updated,
@@ -449,17 +440,6 @@ pub async fn update_card(
                 .bind(next_due)
                 .bind(Uuid::new_v4())
                 .fetch_one(&state.pool)
-                .await?;
-
-                // As categorias do card acompanham a recorrência.
-                sqlx::query(
-                    "INSERT INTO card_categories (card_id, category_id) \
-                     SELECT $1, category_id FROM card_categories WHERE card_id = $2 \
-                     ON CONFLICT DO NOTHING",
-                )
-                .bind(next.id)
-                .bind(id)
-                .execute(&state.pool)
                 .await?;
 
                 state.publish(ChangeEvent::new(

@@ -9,7 +9,6 @@ O vocabulário antigo é traduzido no caminho:
                                       campaign_id -> campaign_tag_id)
     journal_entries -> notes
     journal_links   -> note_links    (entry_id -> note_id, task_id -> card_id)
-    task_categories -> card_categories
     monsters/spells -> campaign_id vira campaign_tag_id
 
 Uso:
@@ -185,25 +184,6 @@ copia(
      "encounter_summary": "encounter_summary"},
     where=so_destino,
 )
-copia(
-    "categories", "categories",
-    {"id": "id", "project_id": "campaign_id", "name": "name", "color": "color",
-     "position": "position", "created_at": "created_at", "updated_at": "updated_at"},
-    where=so_destino,
-)
-# card_categories é vínculo puro (card_id, category_id), sem id próprio
-linhas = origem.execute(
-    "SELECT tc.task_id, tc.category_id FROM task_categories tc "
-    "JOIN tasks t ON t.id = tc.task_id "
-    "JOIN categories c ON c.id = tc.category_id "
-    f"WHERE t.project_id IN ({ids_destino}) AND c.project_id IN ({ids_destino})"
-).fetchall()
-destino.executemany(
-    "INSERT OR IGNORE INTO card_categories (card_id, category_id) VALUES (?, ?)",
-    [(linha["task_id"], linha["category_id"]) for linha in linhas],
-)
-print(f"{'card_categories':<20} {len(linhas):>5} linhas")
-
 copia(
     "checklist_items", "checklist_items",
     {"id": "id", "task_id": "card_id", "text": "text", "done": "done",

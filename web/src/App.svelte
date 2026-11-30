@@ -18,7 +18,6 @@
   import ItemModal from '@hrpg/web/components/ItemModal.svelte';
   import NpcSheet from '@hrpg/web/components/NpcSheet.svelte';
   import CombatPanel from '@hrpg/web/components/CombatPanel.svelte';
-  import CategoryManager from './core/components/CategoryManager.svelte';
   import Settings from './core/components/Settings.svelte';
   import Shortcuts from './core/components/Shortcuts.svelte';
   import UndoToast from './core/components/UndoToast.svelte';
@@ -50,10 +49,6 @@
     root.style.setProperty('--font-app', fontStack(store.fontFamily));
     applyPreferences(root, {
       boardCardSize: store.boardCardSize,
-      badgeStyle: store.badgeStyle,
-      badgeRadius: store.badgeRadius,
-      categoryStyle: store.categoryStyle,
-      categoryRadius: store.categoryRadius,
       fontSize: store.fontSize,
       fontWeight: store.fontWeight,
       sectionWidth: store.sectionWidth,
@@ -72,11 +67,6 @@
     void store.fontSize;
     void store.fontWeight;
     void store.boardCardSize;
-    void store.badgeStyle;
-    void store.badgeRadius;
-    void store.categoryStyle;
-    void store.categoryRadius;
-    void store.badgeIcon;
     void store.sectionWidth;
     void store.sectionColumnGap;
     void store.sectionSurface;
@@ -134,7 +124,6 @@
   <NpcSheet />
 {/if}
 <CombatPanel />
-<CategoryManager />
 <Settings />
 <Shortcuts />
 <UndoToast />

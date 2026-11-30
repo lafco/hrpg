@@ -9,37 +9,12 @@
     THEMES,
   } from '../preferences';
   import { CONTENT_LANGS, contentLang, setContentLang } from '../content.svelte.js';
-  import BadgeIcon from './BadgeIcon.svelte';
   import Select from './Select.svelte';
 
   const sizes = [
     { id: 'compact', label: 'Compacto' },
     { id: 'normal', label: 'Normal' },
     { id: 'comfortable', label: 'Confortável' },
-  ];
-
-  const badgeStyles = [
-    { id: 'outline', label: 'Contorno (cor na borda/texto)' },
-    { id: 'soft', label: 'Suave (fundo claro)' },
-    { id: 'solid', label: 'Sólido (fundo cheio)' },
-    { id: 'ghost', label: 'Minimal (só texto)' },
-  ];
-
-  const badgeRadii = [
-    { id: 'pill', label: 'Pílula' },
-    { id: 'rounded', label: 'Arredondado' },
-    { id: 'square', label: 'Quadrado' },
-  ];
-
-  const badgePlacements = [
-    { id: 'below', label: 'Abaixo do título' },
-    { id: 'side', label: 'Ao lado do título (card mais baixo)' },
-  ];
-
-  const badgeIcons = [
-    { id: 'line', label: 'Traço (limpo)' },
-    { id: 'emoji', label: 'Emoji' },
-    { id: 'none', label: 'Sem ícone' },
   ];
 
   const widths = [
@@ -231,84 +206,6 @@
       </details>
 
       <details class="group">
-        <summary>Balões</summary>
-        <div class="group-body">
-          <div class="preview">
-            <span class="badge due"><BadgeIcon type="due" />12/07/2026</span>
-            <span class="badge repeat"><BadgeIcon type="repeat" />semanal</span>
-            <span class="badge sub"><BadgeIcon type="sub" />2/5</span>
-          </div>
-
-          <label>
-            Estilo
-            <Select
-              bind:value={store.badgeStyle}
-              ariaLabel="Estilo do balão"
-              options={badgeStyles.map((style) => ({ value: style.id, label: style.label }))}
-            />
-          </label>
-
-          <label>
-            Posição
-            <Select
-              bind:value={store.badgePlacement}
-              ariaLabel="Posição do balão"
-              options={badgePlacements.map((placement) => ({
-                value: placement.id,
-                label: placement.label,
-              }))}
-            />
-          </label>
-
-          <label>
-            Raio da borda
-            <Select
-              bind:value={store.badgeRadius}
-              ariaLabel="Raio da borda do balão"
-              options={badgeRadii.map((radius) => ({ value: radius.id, label: radius.label }))}
-            />
-          </label>
-
-          <label>
-            Ícones
-            <Select
-              bind:value={store.badgeIcon}
-              ariaLabel="Ícones dos balões"
-              options={badgeIcons.map((icon) => ({ value: icon.id, label: icon.label }))}
-            />
-          </label>
-        </div>
-      </details>
-
-      <details class="group">
-        <summary>Categorias</summary>
-        <div class="group-body">
-          <div class="preview">
-            <span class="cat" style="--c: var(--accent)">Pessoal</span>
-            <span class="cat" style="--c: var(--ok)">Trabalho</span>
-          </div>
-
-          <label>
-            Estilo
-            <Select
-              bind:value={store.categoryStyle}
-              ariaLabel="Estilo do balão de categoria"
-              options={badgeStyles.map((style) => ({ value: style.id, label: style.label }))}
-            />
-          </label>
-
-          <label>
-            Raio da borda
-            <Select
-              bind:value={store.categoryRadius}
-              ariaLabel="Raio da borda do balão de categoria"
-              options={badgeRadii.map((radius) => ({ value: radius.id, label: radius.label }))}
-            />
-          </label>
-        </div>
-      </details>
-
-      <details class="group">
         <summary>Cores</summary>
         <div class="group-body">
           <label>
@@ -448,14 +345,6 @@
     accent-color: var(--accent);
   }
 
-  .preview {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    padding: 8px;
-    border-radius: 8px;
-    background: var(--panel-2);
-  }
 
   .field {
     display: flex;
