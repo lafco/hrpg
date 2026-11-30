@@ -13,20 +13,18 @@
   import FeatCard from './FeatCard.svelte';
   import type { Section } from '../types';
 
-  let { section = null, done = false }: { section?: Section | null; done?: boolean } = $props();
+  let { section }: { section: Section } = $props();
 
   let adding = $state(false);
   let title = $state('');
   let dragOver = $state(false);
 
-  const sectionId = $derived(section?.id ?? null);
-  const cards = $derived(done ? store.tasksInDone() : store.tasksInSection(sectionId));
-  const label = $derived(done ? 'Done' : (section?.name ?? 'Inbox'));
+  const sectionId = $derived(section.id);
+  const cards = $derived(store.tasksInSection(sectionId));
+  const label = $derived(section.name);
 
   /** Campanha da coluna, para saber se ela mostra o catálogo do livro. */
-  const project = $derived(
-    section ? store.campaigns.find((item) => item.id === section.campaign_id) : null,
-  );
+  const project = $derived(store.campaigns.find((item) => item.id === section.campaign_id));
 
   /**
    * A coluna mostra o catálogo do livro quando a campanha pede
@@ -37,18 +35,18 @@
   const catalogs = $derived(project?.show_catalogs ?? true);
 
   const isClassSection = $derived(
-    !!section && catalogs && section.name.trim().toLowerCase() === 'classes',
+    catalogs && section.name.trim().toLowerCase() === 'classes',
   );
   /** A coluna Species segue o mesmo desenho, com o catálogo de espécies. */
   const isSpeciesSection = $derived(
-    !!section && catalogs && section.name.trim().toLowerCase() === 'species',
+    catalogs && section.name.trim().toLowerCase() === 'species',
   );
   /** Background e Feats também: são dados do livro, não do acervo. */
   const isBackgroundSection = $derived(
-    !!section && catalogs && section.name.trim().toLowerCase() === 'background',
+    catalogs && section.name.trim().toLowerCase() === 'background',
   );
   const isFeatSection = $derived(
-    !!section && catalogs && section.name.trim().toLowerCase() === 'feats',
+    catalogs && section.name.trim().toLowerCase() === 'feats',
   );
   /**
    * Catálogo do livro depois da busca do board. As colunas de catálogo não são
@@ -97,9 +95,7 @@
     dragOver = false;
     const cardId = event.dataTransfer?.getData('text/plain');
     if (cardId) {
-      // Soltar no fundo da coluna Done conclui o card; nas demais, vai para o fim.
-      if (done) store.moveTaskToDone(cardId, null);
-      else store.moveTaskBefore(cardId, sectionId, null);
+      store.moveTaskBefore(cardId, sectionId, null);
     }
   }
 
@@ -113,7 +109,6 @@
   }
 
   function rename(event: Event) {
-    if (!section) return;
     const value = (event.currentTarget as HTMLInputElement).value.trim();
     if (value && value !== section.name) {
       store.renameSection(section.id, value);
@@ -121,7 +116,7 @@
   }
 
   function remove() {
-    if (section && confirm(`Remover a seção "${section.name}"? As tarefas vão para o Inbox.`)) {
+    if (confirm(`Remover a seção "${section.name}"? Os cards ficam sem seção.`)) {
       store.deleteSection(section.id);
     }
   }
@@ -131,10 +126,9 @@
     title = '';
   }
 
-  // Atalho `n`: abre o composer de nova tarefa. Pessoal usa o Inbox; no
-  // acervo da campanha (sem Inbox) usa a seção pedida — a primeira.
+  // Atalho `n`: abre o composer da seção pedida (a primeira da campanha).
   $effect(() => {
-    if (done || !store.pendingNewTask) return;
+    if (!store.pendingNewTask) return;
     const target = store.pendingNewSectionId;
     const isTarget = sectionId === null ? target === null : sectionId === target;
     if (!isTarget) return;
@@ -154,9 +148,7 @@
 >
   <header class="column-header">
     <span class="count">{cards.length + catalogCount}</span>
-    {#if done}
-      <span class="name static">Done</span>
-    {:else if section && store.sectionsEditable}
+    {#if store.sectionsEditable}
       <input
         class="name"
         value={section.name}
@@ -164,10 +156,8 @@
         aria-label="Nome da seção"
       />
       <button class="ghost danger" title="Remover seção" onclick={remove}>×</button>
-    {:else if section}
-      <span class="name static">{section.name}</span>
     {:else}
-      <span class="name static">Inbox</span>
+      <span class="name static">{section.name}</span>
     {/if}
   </header>
 
@@ -218,30 +208,28 @@
       {/if}
     {/if}
     {#each cards as task (task.id)}
-      <TaskCard {task} doneTarget={done} />
+      <TaskCard {task} />
     {/each}
   </div>
 
-  {#if !done}
-    {#if adding}
-      <form class="composer" onsubmit={submit}>
-        <textarea
-          bind:value={title}
-          placeholder="Título da tarefa"
-          rows="2"
-          use:autofocus
-          use:autoGrow={title}
-          use:composerKeys={cancel}
-        ></textarea>
-        <div class="row">
-          <button type="submit" class="primary">Adicionar</button>
-          <button type="button" class="ghost" onclick={cancel}>Fechar</button>
-        </div>
-        <small class="hint">Enter cria · Esc fecha</small>
-      </form>
-    {:else}
-      <button class="ghost add-card" onclick={() => (adding = true)}>+ Adicionar tarefa</button>
-    {/if}
+  {#if adding}
+    <form class="composer" onsubmit={submit}>
+      <textarea
+        bind:value={title}
+        placeholder="Título da tarefa"
+        rows="2"
+        use:autofocus
+        use:autoGrow={title}
+        use:composerKeys={cancel}
+      ></textarea>
+      <div class="row">
+        <button type="submit" class="primary">Adicionar</button>
+        <button type="button" class="ghost" onclick={cancel}>Fechar</button>
+      </div>
+      <small class="hint">Enter cria · Esc fecha</small>
+    </form>
+  {:else}
+    <button class="ghost add-card" onclick={() => (adding = true)}>+ Adicionar tarefa</button>
   {/if}
 </section>
 

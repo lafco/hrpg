@@ -56,7 +56,6 @@
   const parentTask = $derived(
     task && task.parent_id ? (store.cards.find((t) => t.id === task.parent_id) ?? null) : null,
   );
-  const sectionBlocked = $derived(task !== null && store.completionBlockedId === task.id);
   /** Encontro: modal com poucos campos (título, monstros, loot e notas). */
   const encounter = $derived(task !== null && store.isEncounter(task));
   /** Campanhas do perfil dnd: etiquetas possíveis de um encontro. */
@@ -338,17 +337,6 @@
   /** Cria um novo card já como filho do card em edição. */
   async function createChild(title: string) {
     if (task) await store.createChildCard(task.id, title);
-  }
-
-  /** Marca/desmarca; bloqueia concluir um card com filhos ainda abertos. */
-  function toggleCompleted(event: Event) {
-    const input = event.currentTarget as HTMLInputElement;
-    if (input.checked && task && store.openChildren(task.id).length > 0) {
-      input.checked = false;
-      store.blockCompletion(task.id);
-      return;
-    }
-    completed = input.checked;
   }
 
   /** Fecha salvando se algo mudou; senão apenas fecha. */
@@ -802,7 +790,7 @@
             </form>
           </section>
 
-          <section class:blocked={sectionBlocked}>
+          <section>
             <h3>Cards filhos</h3>
             <ul>
               {#each children as child (child.id)}
@@ -1136,11 +1124,6 @@
   }
 
   /* Realça a seção de filhos quando a conclusão do pai é bloqueada. */
-  section.blocked {
-    padding: 8px;
-    border: 1px solid var(--danger);
-    border-radius: 8px;
-  }
 
   section ul {
     list-style: none;

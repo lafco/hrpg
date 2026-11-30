@@ -157,11 +157,8 @@ class Store {
   categories = $state<Category[]>([]);
   /** Associações card <-> categoria de todos os projetos. */
   cardCategories = $state<CardCategory[]>([]);
-  /** Filtros ativos do board (enviados na listagem de tarefas). */
-  filters = $state<{
-    q: string;
-    status: 'all' | 'open' | 'completed';
-  }>({ q: '', status: 'all' });
+  /** Busca ativa do board (enviada na listagem de tarefas). */
+  filters = $state<{ q: string }>({ q: '' });
   activeCampaignId = $state<string | null>(null);
   /** Projeto cujo gerenciador de categorias está aberto (`null` = fechado). */
   categoryManagerProjectId = $state<string | null>(null);
@@ -607,11 +604,8 @@ class Store {
     return this.cards;
   }
 
-  /** Tarefas abertas numa seção (`null` = Inbox). */
+  /** Cards de uma seção (`null` = sem seção). */
   tasksInSection(sectionId: string | null): Card[] {
-    // O filtro "Concluídas" carrega só cards concluídos: as colunas normais
-    // ficam vazias até o card ser reaberto (e a lista, recarregada).
-    if (this.filters.status === 'completed') return [];
     // Busca por coluna (`mage/class`): só a coluna pedida mostra cards.
     const scope = this.boardSearch.section;
     if (scope && scope.id !== sectionId) return [];
@@ -620,21 +614,6 @@ class Store {
     return this.cards
       .filter((t) => t.section_id === sectionId)
       .sort((a, b) => a.position - b.position);
-  }
-
-  /** Cards concluídos do projeto, na ordem manual da coluna Done. */
-  tasksInDone(): Card[] {
-    // O filtro "Abertas" não carrega concluídos; a Done fica vazia.
-    if (this.filters.status === 'open') return [];
-    // A busca por coluna é das seções do acervo: a Done fica de fora.
-    if (this.boardSearch.section) return [];
-    return this.cards
-      .filter((t) => t.completed)
-      .sort(
-        (a, b) =>
-          (a.done_position ?? 0) - (b.done_position ?? 0) ||
-          a.created_at.localeCompare(b.created_at),
-      );
   }
 
   /** Itens de checklist de uma tarefa (ordem de posição). */
@@ -817,9 +796,7 @@ class Store {
     }
     // As abas da Mesa mostram o acervo inteiro: o filtro de busca do board
     // (aplicado pelo servidor) esconderia cards aqui.
-    if (this.filters.q.trim() !== '' || this.filters.status !== 'all') {
-      this.filters = { q: '', status: 'all' };
-    }
+    if (this.filters.q.trim() !== '') this.filters = { q: '' };
     await this.refresh();
     // Os cards citados nas sessões podem ser de qualquer campanha: o embutido
     // usa a lista completa para mostrar título e metadados.
@@ -2779,22 +2756,6 @@ class Store {
     return this.cards.filter((t) => t.parent_id === cardId);
   }
 
-  /** Cards filhos ainda não concluídos. */
-  openChildren(cardId: string): Card[] {
-    return this.childrenOfTask(cardId).filter((c) => !c.completed);
-  }
-
-  /** Card cuja conclusão foi bloqueada por ter filhos abertos (para a UI). */
-  completionBlockedId = $state<string | null>(null);
-
-  /** Sinaliza (por alguns segundos) que a conclusão de um card foi bloqueada. */
-  blockCompletion(id: string): void {
-    this.completionBlockedId = id;
-    setTimeout(() => {
-      if (this.completionBlockedId === id) this.completionBlockedId = null;
-    }, 1600);
-  }
-
   /** Cria um card filho vinculado a `parentId`. */
   async createChildCard(parentId: string, title: string): Promise<void> {
     const project = this.activeCampaignId;
@@ -2894,8 +2855,6 @@ class Store {
     const params = new URLSearchParams();
     const q = this.boardSearch.term;
     if (q) params.set('q', q);
-    if (this.filters.status === 'open') params.set('completed', 'false');
-    if (this.filters.status === 'completed') params.set('completed', 'true');
     const query = params.toString();
     return query ? `?${query}` : '';
   }
@@ -2905,7 +2864,7 @@ class Store {
   }
 
   clearFilters(): Promise<void> {
-    this.filters = { q: '', status: 'all' };
+    this.filters = { q: '' };
     return this.refresh();
   }
 
@@ -3280,15 +3239,6 @@ class Store {
     this.noteTasks = this.noteTasks
       ? this.noteTasks.map((t) => (t.id === updated.id ? updated : t))
       : null;
-    // Com filtro de status ativo, um card concluído/reaberto precisa sair ou
-    // entrar na lista carregada (o filtro é aplicado pelo servidor).
-    if (
-      patch.completed !== undefined &&
-      this.filters.status !== 'all' &&
-      updated.campaign_id === this.activeCampaignId
-    ) {
-      await this.refresh();
-    }
   }
 
   /**
@@ -3444,15 +3394,6 @@ class Store {
     return [...map.values()].sort((a, b) => a.position - b.position);
   }
 
-  toggleComplete(task: Card): Promise<void> {
-    // Não conclui um card com filhos ainda abertos: desmarca e sinaliza.
-    if (!task.completed && this.openChildren(task.id).length > 0) {
-      this.blockCompletion(task.id);
-      return Promise.resolve();
-    }
-    return this.updateCard(task.id, { completed: !task.completed });
-  }
-
   /**
    * Move/reordena uma tarefa para `sectionId`, inserindo antes de
    * `beforeTaskId` (ou no fim quando `null`), calculando a nova `position`.
@@ -3491,32 +3432,6 @@ class Store {
       position: positionBetween(before, after),
       // Sair da coluna Done (ou soltar numa coluna normal) reabre o card.
       completed: false,
-    });
-  }
-
-  /**
-   * Move um card para a coluna Done, concluindo-o. A ordem é definida por
-   * `done_position`, independente da seção original e da ordem do board.
-   */
-  async moveTaskToDone(
-    cardId: string,
-    anchorTaskId: string | null,
-    place: 'before' | 'after' = 'before',
-  ): Promise<void> {
-    const destination = this.tasksInDone().filter((t) => t.id !== cardId);
-
-    let index = destination.length;
-    if (anchorTaskId) {
-      const found = destination.findIndex((t) => t.id === anchorTaskId);
-      if (found >= 0) index = place === 'after' ? found + 1 : found;
-    }
-
-    const before = destination[index - 1]?.done_position;
-    const after = destination[index]?.done_position;
-
-    await this.updateCard(cardId, {
-      completed: true,
-      done_position: positionBetween(before, after),
     });
   }
 

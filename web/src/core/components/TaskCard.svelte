@@ -7,12 +7,10 @@
   import type { Card } from '../types';
   import { attitudeLabel, npcIdentityLine, statusLabel } from '../npc.js';
 
-  let { task, global = false, showProject = false, doneTarget = false, draggable = true, sheetInline = false }: {
+  let { task, global = false, showProject = false, draggable = true, sheetInline = false }: {
     task: Card;
     global?: boolean;
     showProject?: boolean;
-    /** Coluna Done: soltar um card aqui o conclui. */
-    doneTarget?: boolean;
     /** Desabilita arrastar (ex.: cards da Mesa, que não têm ordem). */
     draggable?: boolean;
     /** Abre a ficha do NPC maximizada na lista, em vez de numa modal. */
@@ -53,7 +51,6 @@
   const checklist = $derived(store.checklistOfTask(task.id));
   const doneChecklist = $derived(checklist.filter((i) => i.done).length);
   const children = $derived(store.childrenOfTask(task.id));
-  const kidsBlocked = $derived(store.completionBlockedId === task.id);
 
   /** Categorias aplicadas ao card e as disponíveis no projeto. */
   const categories = $derived(store.categoriesOfTask(task.id));
@@ -138,11 +135,7 @@
     const draggedId = event.dataTransfer?.getData('text/plain');
     if (!draggedId || draggedId === task.id) return;
 
-    if (doneTarget) {
-      store.moveTaskToDone(draggedId, task.id, dropPlace);
-    } else {
-      store.moveTaskRelative(draggedId, task.section_id, task.id, dropPlace);
-    }
+    store.moveTaskRelative(draggedId, task.section_id, task.id, dropPlace);
   }
 
   /** Abre o balão do checklist já posicionado (coordenadas de tela). */
@@ -484,7 +477,6 @@
     {#if children.length > 0}
       <button
         class="badge kids"
-        class:blocked={kidsBlocked}
         title="Ver cards filhos"
         onclick={toggleChildren}
         ondblclick={(event) => event.stopPropagation()}
@@ -521,16 +513,6 @@
   oncontextmenu={openMenu}
 >
   <div class="top">
-    {#if !lean}
-      <button
-        class="check"
-        class:done={task.completed}
-        title={task.completed ? 'Reabrir' : 'Concluir'}
-        onclick={() => store.toggleComplete(task)}
-      >
-        {task.completed ? '✓' : ''}
-      </button>
-    {/if}
     <span class="title">{task.title}</span>
     {#if !lean && categories.length > 0}
       <div
@@ -811,7 +793,6 @@
   <button class="pop-backdrop" aria-label="Fechar cards filhos" onclick={closeChildren}></button>
   <div
     class="checklist-pop"
-    class:blocked={kidsBlocked}
     style="left: {kidsLeft}px; top: {kidsTop}px"
     role="dialog"
     aria-label="Cards filhos"

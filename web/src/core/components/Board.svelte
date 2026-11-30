@@ -22,7 +22,7 @@
       : [],
   );
   const hasFilters = $derived(
-    store.filters.q.trim() !== '' || store.filters.status !== 'all',
+    store.filters.q.trim() !== '',
   );
   /** Coluna pedida na busca (`mage/class`) e escopo que não existe. */
   const scoped = $derived(store.boardSearch.section);
@@ -97,13 +97,11 @@
   </div>
 
   <div class="board rpg">
-    {#if store.filters.status !== 'completed'}
-      {#each shownSections as section (section.id)}
-        <Column {section} />
-      {/each}
-    {/if}
+    {#each shownSections as section (section.id)}
+      <Column {section} />
+    {/each}
 
-    {#if store.filters.status !== 'completed' && !scoped && store.sectionsEditable}
+    {#if !scoped && store.sectionsEditable}
       <div class="add-section">
         {#if adding}
           <form onsubmit={submit}>
