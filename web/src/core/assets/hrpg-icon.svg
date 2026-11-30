@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+  <!-- d20: silhueta hexagonal, triângulo central e arestas que descem aos vértices -->
+  <path d="M16 2 29 9.5v13L16 30 3 22.5v-13L16 2Z" stroke="#f97316" stroke-width="2" stroke-linejoin="round"/>
+  <path d="M16 2 9 20l7 10 7-10L16 2Z" stroke="#f97316" stroke-width="1.5" stroke-linejoin="round" opacity="0.65"/>
+  <path d="M3 9.5 9 20M29 9.5 23 20" stroke="#f97316" stroke-width="1.5" opacity="0.65"/>
+</svg>

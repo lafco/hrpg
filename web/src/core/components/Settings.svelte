@@ -116,7 +116,7 @@
           <p class="hint">
             Vale para o texto do livro na Mesa: monstros, magias, itens, talentos, classes,
             espécies e antecedentes. O que escolher aqui fica só neste aparelho. A interface do
-            kangen continua em português.
+            hrpg continua em português.
           </p>
         </div>
       </details>

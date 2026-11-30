@@ -27,9 +27,8 @@ use axum::routing::{get, patch, post};
 use axum::Router;
 use hrpg_core::state::AppState;
 
-// O RPG não tem mais migração própria: no Postgres ele tinha schema `rpg` e
-// histórico separado; no SQLite as tabelas do vertical nascem do schema
-// consolidado do núcleo (`crates/server/migrations-sqlite/0001_init.sql`).
+// O vertical não tem migração própria: as tabelas nascem do schema consolidado
+// em `server/migrations/0001_init.sql`.
 
 /// Monta as rotas do perfil `dnd`. Os caminhos são relativos à raiz de
 /// `/api/v1`, atrás do guard de token do servidor.

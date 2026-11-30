@@ -8,7 +8,7 @@
 #
 #   bash scripts/ui-check.sh                       # banco temporário
 #   CHROME=chromium bash scripts/ui-check.sh       # binário do Chrome
-#   SAIDA=/tmp/kangen-ui bash scripts/ui-check.sh  # prefixo dos PNG
+#   SAIDA=/tmp/hrpg-ui bash scripts/ui-check.sh  # prefixo dos PNG
 #
 set -euo pipefail
 

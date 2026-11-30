@@ -1,7 +1,7 @@
 /**
  * Idioma do conteúdo do RPG — e o único lugar que decide qual texto aparece.
  *
- * Isto **não** é i18n da interface: a interface do kangen é em português,
+ * Isto **não** é i18n da interface: a interface do hrpg é em português,
  * ponto. O que alterna é o conteúdo do livro, que existe nos dois idiomas: o
  * banco guarda o original em inglês (é o que o import lê) e a tradução em
  * `translation`, com a mesma forma.

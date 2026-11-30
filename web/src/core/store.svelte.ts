@@ -69,7 +69,7 @@ import type {
  * Guarda projetos, seções e tarefas do projeto selecionado e expõe as
  * operações que falam com a API, mantendo o estado local sincronizado.
  */
-const PREFS_KEY = 'kangen.preferences';
+const PREFS_KEY = 'hrpg.preferences';
 
 /** Data (YYYY-MM-DD), sem conversões de fuso. */
 function dateKey(date = new Date()): string {
