@@ -7,9 +7,8 @@
   import type { Card } from '../types';
   import { attitudeLabel, npcIdentityLine, statusLabel } from '../npc.js';
 
-  let { task, mode = 'board', global = false, showProject = false, doneTarget = false, draggable = true, sheetInline = false }: {
+  let { task, global = false, showProject = false, doneTarget = false, draggable = true, sheetInline = false }: {
     task: Card;
-    mode?: 'board' | 'calendar';
     global?: boolean;
     showProject?: boolean;
     /** Coluna Done: soltar um card aqui o conclui. */
@@ -106,7 +105,7 @@
   /** Se há algum balão (data, repetição, checklist, filhos) a exibir. */
   const hasMeta = $derived(
     !lean &&
-      ((mode !== 'calendar' && !!task.due_date) ||
+      (!!task.due_date ||
         !!task.recurrence_freq ||
         checklist.length > 0 ||
         children.length > 0),
@@ -139,10 +138,7 @@
     const draggedId = event.dataTransfer?.getData('text/plain');
     if (!draggedId || draggedId === task.id) return;
 
-    if (mode === 'calendar') {
-      if (!task.due_date) return;
-      store.moveTaskToDay(draggedId, task.due_date, task.id, dropPlace);
-    } else if (doneTarget) {
+    if (doneTarget) {
       store.moveTaskToDone(draggedId, task.id, dropPlace);
     } else {
       store.moveTaskRelative(draggedId, task.section_id, task.id, dropPlace);
@@ -468,7 +464,7 @@
      é um extra e toda a operação por teclado é tratada globalmente em Shortcuts. -->
 {#snippet metaBadges()}
   <div class="meta" class:side={store.badgePlacement === 'side'}>
-    {#if mode !== 'calendar' && task.due_date}
+    {#if task.due_date}
       <span class="badge due"><BadgeIcon type="due" />{formatDue(task.due_date)}</span>
     {/if}
     {#if task.recurrence_freq}
@@ -501,7 +497,6 @@
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 <article
   class="card"
-  class:compact={mode === 'calendar'}
   class:completed={task.completed}
   class:lean
   class:npc-dead={npc?.status === 'dead'}
@@ -864,42 +859,6 @@
     padding: 8px 10px;
   }
 
-  /* No calendário o card fica mais enxuto: a data já é a sua posição no grid. */
-  .card.compact {
-    gap: var(--agenda-card-gap, 2px);
-    padding: var(--agenda-card-pad, 3px 6px);
-    font-size: var(--agenda-card-font, 12px);
-    border-radius: 6px;
-  }
-
-  .card.compact .top {
-    gap: 6px;
-  }
-
-  .card.compact .check {
-    width: 14px;
-    height: 14px;
-    font-size: 10px;
-    border-radius: 4px;
-  }
-
-  .card.compact .meta {
-    gap: 4px;
-  }
-
-  .card.compact .badge {
-    font-size: 10px;
-    padding: 0 5px;
-  }
-
-  .card.compact .badge {
-    gap: 3px;
-  }
-
-  .card.compact .project {
-    font-size: 10px;
-    padding-left: 5px;
-  }
 
   .card.dragover {
     border-color: var(--accent);
@@ -936,8 +895,8 @@
     box-shadow: 0 0 0 1px var(--danger);
   }
 
-  /* Na Agenda (calendário global) o card recebe a cor do projeto para
-     diferenciar visualmente a qual projeto cada tarefa pertence. */
+  /* Cards de vários projetos recebem a cor do projeto para diferenciar a
+     qual campanha cada um pertence. */
   .card.project-colored {
     background: color-mix(in srgb, var(--card-color) 16%, var(--panel-2));
   }
@@ -1158,16 +1117,7 @@
     max-width: 52%;
   }
 
-  .card.compact .cats {
-    gap: 2px;
-    max-width: 46%;
-  }
 
-  .card.compact .cat {
-    max-width: 64px;
-    padding: 0 4px;
-    font-size: 8.5px;
-  }
 
   /* Balão de categorias aberto pelo menu de contexto. */
   .cat-pop {

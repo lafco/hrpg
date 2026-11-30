@@ -17,13 +17,6 @@ export const BOARD_SIZES: Record<string, SizePreset> = {
   comfortable: { pad: '14px', gap: '10px', font: '15px' },
 };
 
-/** Tamanho do card na Agenda (calendário). */
-export const AGENDA_SIZES: Record<string, SizePreset> = {
-  compact: { pad: '3px 6px', gap: '2px', font: '12px' },
-  normal: { pad: '6px 8px', gap: '4px', font: '13px' },
-  comfortable: { pad: '9px 10px', gap: '6px', font: '14px' },
-};
-
 /** Raio da borda dos balões (e dos chips de categoria). */
 export const BADGE_RADII: Record<string, string> = {
   pill: '999px',
@@ -91,20 +84,6 @@ export const SIDEBAR_SURFACES: Record<string, SidebarSurface> = {
   transparent: { surface: 'transparent', border: 'transparent' },
 };
 
-/** Densidade das células do calendário (mês): espaçamento interno e entre dias. */
-export const CALENDAR_DENSITIES: Record<string, { pad: string; gap: string }> = {
-  compact: { pad: '4px', gap: '4px' },
-  normal: { pad: '6px', gap: '6px' },
-  comfortable: { pad: '10px', gap: '8px' },
-};
-
-/** Estilos do seletor Board/Calendário. */
-export const VIEW_SWITCH_STYLES = [
-  { id: 'segmented', label: 'Segmentado (pílula)' },
-  { id: 'ghost', label: 'Discreto (sublinhado)' },
-  { id: 'icons', label: 'Ícones' },
-] as const;
-
 /** Temas (paletas) disponíveis. As cores vivem em `app.css` como classes. */
 export const THEMES = [
   { id: 'midnight', label: 'Meia-noite' },
@@ -129,7 +108,6 @@ export const ACCENT_PRESETS = [
 
 export interface Preferences {
   boardCardSize: string;
-  agendaCardSize: string;
   badgeStyle: string;
   badgeRadius: string;
   categoryStyle: string;
@@ -141,8 +119,6 @@ export interface Preferences {
   sectionSurface: string;
   sidebarWidth: string;
   sidebarSurface: string;
-  calendarDensity: string;
-  calendarShowWeekends: boolean;
   theme: string;
   accentColor: string;
 }
@@ -156,11 +132,6 @@ export function applyPreferences(root: HTMLElement, prefs: Preferences): void {
   root.style.setProperty('--board-card-pad', board.pad);
   root.style.setProperty('--board-card-gap', board.gap);
   root.style.setProperty('--board-card-font', board.font);
-
-  const agenda = AGENDA_SIZES[prefs.agendaCardSize] ?? AGENDA_SIZES.normal;
-  root.style.setProperty('--agenda-card-pad', agenda.pad);
-  root.style.setProperty('--agenda-card-gap', agenda.gap);
-  root.style.setProperty('--agenda-card-font', agenda.font);
 
   root.style.setProperty('--badge-radius', BADGE_RADII[prefs.badgeRadius] ?? '999px');
   root.style.setProperty(
@@ -192,12 +163,6 @@ export function applyPreferences(root: HTMLElement, prefs: Preferences): void {
   const sidebarSurface = SIDEBAR_SURFACES[prefs.sidebarSurface] ?? SIDEBAR_SURFACES.panel;
   root.style.setProperty('--sidebar-surface', sidebarSurface.surface);
   root.style.setProperty('--sidebar-border', sidebarSurface.border);
-
-  // Calendário.
-  const density = CALENDAR_DENSITIES[prefs.calendarDensity] ?? CALENDAR_DENSITIES.normal;
-  root.style.setProperty('--calendar-cell-pad', density.pad);
-  root.style.setProperty('--calendar-gap', density.gap);
-  root.classList.toggle('calendar-no-weekends', !prefs.calendarShowWeekends);
 
   // Tema (paleta) e esquema de cores nativo.
   for (const theme of THEMES) {

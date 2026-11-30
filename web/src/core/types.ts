@@ -67,7 +67,7 @@ export interface Card {
   /** Itens de loot no encontro (soma das quantidades). */
   loot_count: number;
   position: number;
-  /** Ordem manual entre cards com o mesmo vencimento (calendário/Agenda). */
+  /** Ordem manual entre cards com o mesmo vencimento. */
   due_position: number;
   /** Ordem manual dentro da coluna Done do board. */
   done_position: number;
@@ -118,7 +118,7 @@ export interface CreateCard {
   /** Cria o card já como filho deste card. */
   parent_id?: string | null;
   position?: number;
-  /** Ordem no dia do calendário; quando omitida, vai para o fim do dia. */
+  /** Ordem dentro do dia; quando omitida, vai para o fim. */
   due_position?: number;
   /** Monstros no combate (encontros da campanha). */
   monster_count?: number;
@@ -134,7 +134,7 @@ export interface UpdateCard {
   notes?: string;
   completed?: boolean;
   position?: number;
-  /** Nova ordem dentro do dia do calendário. */
+  /** Nova ordem dentro do dia. */
   due_position?: number;
   /** Nova ordem dentro da coluna Done. */
   done_position?: number;

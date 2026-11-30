@@ -96,9 +96,7 @@
       {#each campaigns as project (project.id)}
         <div
           class="project-row"
-          class:active={!store.showGlobalCalendar &&
-            !store.showJournal &&
-            project.id === store.activeCampaignId}
+          class:active={!store.showJournal && project.id === store.activeCampaignId}
           role="group"
           aria-label={project.name}
           oncontextmenu={(event) => openProjectMenu(event, project)}
@@ -115,7 +113,6 @@
           <button
             class="item"
             onclick={() => {
-              store.showGlobalCalendar = false;
               store.showJournal = false;
               store.showCanvas = false;
               store.showMesa = false;

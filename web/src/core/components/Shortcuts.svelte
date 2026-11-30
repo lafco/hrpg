@@ -212,74 +212,10 @@
     scrollToSelected();
   }
 
-  /**
-   * Cards renderizados na agenda, agrupados por dia (coluna) na ordem visual.
-   * A navegação parte do DOM para respeitar o período exibido e os fins de
-   * semana ocultos, em vez de percorrer datas fora do grid.
-   */
-  function calendarColumns(): HTMLElement[][] {
-    return Array.from(
-      document.querySelectorAll<HTMLElement>('.calendar .grid > .day[data-day]'),
-    ).map((day) => Array.from(day.querySelectorAll<HTMLElement>('[data-task-id]')));
-  }
-
-  function selectCalendarCard(card: HTMLElement | undefined): void {
-    const id = card?.dataset.cardId;
-    if (id) store.selectTask(id);
-  }
-
-  /**
-   * Navega na agenda como um grid: `dCol` troca de dia (coluna) e `dRow`
-   * percorre os cards daquele dia. Ao andar de lado, dias sem cards são pulados.
-   */
-  function navigateCalendar(dRow: number, dCol: number): void {
-    const columns = calendarColumns();
-    if (columns.length === 0) return;
-
-    let col = columns.findIndex((cards) =>
-      cards.some((card) => card.dataset.cardId === store.selectedTaskId),
-    );
-
-    // Sem seleção (ou seleção fora do período visível): começa no primeiro card.
-    if (col === -1) {
-      const first = columns.findIndex((cards) => cards.length > 0);
-      if (first === -1) return;
-      selectCalendarCard(columns[first][0]);
-      return;
-    }
-
-    let row = columns[col].findIndex(
-      (card) => card.dataset.cardId === store.selectedTaskId,
-    );
-
-    if (dCol !== 0) {
-      let nextCol = col + dCol;
-      while (nextCol >= 0 && nextCol < columns.length && columns[nextCol].length === 0) {
-        nextCol += dCol;
-      }
-      if (nextCol < 0 || nextCol >= columns.length) return;
-      col = nextCol;
-      row = Math.min(row, columns[col].length - 1);
-    }
-
-    if (dRow !== 0) {
-      const nextRow = row + dRow;
-      if (nextRow < 0 || nextRow >= columns[col].length) return;
-      row = nextRow;
-    }
-
-    selectCalendarCard(columns[col][row]);
-  }
-
   function navigate(dRow: number, dCol: number): void {
-    if (store.showGlobalCalendar) {
-      navigateCalendar(dRow, dCol);
-      return;
-    }
     if (store.showJournal || store.showCanvas) return;
     if (!store.activeCampaignId) return;
-    if (store.view === 'calendar') navigateCalendar(dRow, dCol);
-    else navigateBoard(dCol, dRow);
+    navigateBoard(dCol, dRow);
   }
 
   /** Itens da aba da Mesa, na ordem do DOM (já filtrados pela busca da aba). */
@@ -429,11 +365,7 @@
   }
 
   function selectedTask() {
-    return (
-      store.cards.find((t) => t.id === store.selectedTaskId) ??
-      store.visibleCalendarTasks.find((t) => t.id === store.selectedTaskId) ??
-      null
-    );
+    return store.cards.find((t) => t.id === store.selectedTaskId) ?? null;
   }
 
   function deleteSelected(): void {
@@ -467,12 +399,7 @@
       if (notesGrid()) document.getElementById('notes-search')?.focus();
       return;
     }
-    if (
-      store.showGlobalCalendar ||
-      store.showCanvas ||
-      store.view !== 'board' ||
-      store.activeCampaign?.is_notes
-    ) {
+    if (store.showCanvas || store.activeCampaign?.is_notes) {
       store.goToBoard();
       setTimeout(() => document.getElementById('task-search')?.focus(), 0);
     } else {
@@ -494,7 +421,6 @@
           ? 0
           : campaigns.length - 1
         : (current + dir + campaigns.length) % campaigns.length;
-    store.showGlobalCalendar = false;
     store.showJournal = false;
     store.showCanvas = false;
     void store.openCampaign(campaigns[index].id);

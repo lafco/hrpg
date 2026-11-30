@@ -151,8 +151,6 @@ class Store {
   /** Seções lidas de outros projetos (a Mesa precisa das colunas das campanhas). */
   sectionCache = $state<Record<string, Section[]>>({});
   cards = $state<Card[]>([]);
-  /** Tarefas de todos os projetos (Agenda). */
-  calendarTasks = $state<Card[]>([]);
   /** Itens de checklist de todas as tarefas do projeto (para os cards). */
   checklistItems = $state<ChecklistItem[]>([]);
   /** Categorias de todos os projetos (os cards da Agenda vêm de vários). */
@@ -167,13 +165,6 @@ class Store {
   activeCampaignId = $state<string | null>(null);
   /** Projeto cujo gerenciador de categorias está aberto (`null` = fechado). */
   categoryManagerProjectId = $state<string | null>(null);
-  /**
-   * Visão do projeto. Só o board existe aqui; o calendário herdado do
-   * planejador fica no kangen (os componentes herdados ainda perguntam).
-   */
-  view = $state<'board' | 'calendar'>('board');
-  /** Mantido por herança do planejador: este app não tem Agenda. */
-  showGlobalCalendar = $state(false);
   // --- Mapa mental (canvas) ---
   /**
    * Projeto de campanha com as colunas destravadas para edição. As colunas do
@@ -286,8 +277,6 @@ class Store {
   fontSize = $state(12);
   fontWeight = $state(400);
   boardCardSize = $state<'compact' | 'normal' | 'comfortable'>('compact');
-  agendaCardSize = $state<'compact' | 'normal' | 'comfortable'>('compact');
-  showProjectOnAgenda = $state(true);
   badgeStyle = $state<'outline' | 'soft' | 'solid' | 'ghost'>('soft');
   badgeRadius = $state<'pill' | 'rounded' | 'square'>('rounded');
   /** Estilo e raio dos chips de categoria exibidos nos cards. */
@@ -305,18 +294,6 @@ class Store {
   sidebarWidth = $state<'compact' | 'normal' | 'wide'>('compact');
   /** Fundo da barra lateral: com painel ou sem fundo (minimal). */
   sidebarSurface = $state<'panel' | 'transparent'>('panel');
-  /** Densidade das células do calendário. */
-  calendarDensity = $state<'compact' | 'normal' | 'comfortable'>('comfortable');
-  /** Se o calendário mostra os fins de semana (colunas de sáb/dom). */
-  calendarShowWeekends = $state(true);
-  /** Se o calendário oculta os cards concluídos (estado da sessão). */
-  calendarHideCompleted = $state(true);
-  /** Valor inicial do checkbox acima em cada abertura do app. */
-  calendarHideCompletedByDefault = $state(true);
-  /** Visão do calendário: mês (padrão) ou semana. */
-  calendarViewMode = $state<'month' | 'week'>('month');
-  /** Estilo do seletor Board/Calendário. */
-  viewSwitchStyle = $state<'segmented' | 'ghost' | 'icons'>('segmented');
   /** Tema (paleta) selecionado. */
   theme = $state<'midnight' | 'graphite' | 'nord' | 'light'>('graphite');
   /** Cor de destaque (hex) usada em `--accent`. */
@@ -347,7 +324,7 @@ class Store {
    * (`visibleNoteTasks`). `null` = ainda não carregado.
    */
   noteTasks = $state<Card[] | null>(null);
-  /** Dias (YYYY-MM-DD) com anotação no intervalo carregado (marcadores do calendário). */
+  /** Dias (YYYY-MM-DD) com anotação no intervalo carregado. */
   journalDates = $state<string[]>([]);
   /** Incrementado para pedir foco numa anotação (observado pelo Journal). */
   journalFocusToken = $state(0);
@@ -392,8 +369,6 @@ class Store {
 
   constructor() {
     this.loadPreferences();
-    // O checkbox do calendário começa conforme o padrão configurado.
-    this.calendarHideCompleted = this.calendarHideCompletedByDefault;
   }
 
   /** Carrega as preferências salvas (localStorage) ao iniciar. */
@@ -433,10 +408,6 @@ class Store {
       v === 'compact' ? 'compact' : v === 'wide' ? 'wide' : v === 'columns' || v === 'default' || v === 'plain' || v === 'minimal' ? 'normal' : null;
     const theme = (v: unknown): 'midnight' | 'graphite' | 'nord' | 'light' | null =>
       v === 'midnight' || v === 'graphite' || v === 'nord' || v === 'light' ? v : null;
-    const viewSwitch = (v: unknown): 'segmented' | 'ghost' | 'icons' | null =>
-      v === 'segmented' || v === 'ghost' || v === 'icons' ? v : null;
-    const calendarMode = (v: unknown): 'month' | 'week' | null =>
-      v === 'month' || v === 'week' ? v : null;
     const combatLayoutChoice = (v: unknown): 'panel' | 'fullscreen' | null =>
       v === 'panel' || v === 'fullscreen' ? v : null;
     const combatRoleChoice = (v: unknown): 'master' | 'player' | null =>
@@ -447,13 +418,8 @@ class Store {
     if (typeof saved.fontFamily === 'string') this.fontFamily = saved.fontFamily;
     if (typeof saved.fontSize === 'number') this.fontSize = saved.fontSize;
     if (typeof saved.fontWeight === 'number') this.fontWeight = saved.fontWeight;
-    if (typeof saved.showProjectOnAgenda === 'boolean') {
-      this.showProjectOnAgenda = saved.showProjectOnAgenda;
-    }
     const board = size(saved.boardCardSize);
     if (board) this.boardCardSize = board;
-    const agenda = size(saved.agendaCardSize);
-    if (agenda) this.agendaCardSize = agenda;
     const badge = style(saved.badgeStyle);
     if (badge) this.badgeStyle = badge;
     const badgeR = radius(saved.badgeRadius);
@@ -488,18 +454,6 @@ class Store {
       if (legacy) this.sidebarWidth = legacy;
       this.sidebarSurface = saved.sidebarDisplay === 'minimal' ? 'transparent' : 'panel';
     }
-    const density = size(saved.calendarDensity);
-    if (density) this.calendarDensity = density;
-    if (typeof saved.calendarShowWeekends === 'boolean') {
-      this.calendarShowWeekends = saved.calendarShowWeekends;
-    }
-    if (typeof saved.calendarHideCompletedByDefault === 'boolean') {
-      this.calendarHideCompletedByDefault = saved.calendarHideCompletedByDefault;
-    }
-    const calendarModeChoice = calendarMode(saved.calendarViewMode);
-    if (calendarModeChoice) this.calendarViewMode = calendarModeChoice;
-    const viewSwitchChoice = viewSwitch(saved.viewSwitchStyle);
-    if (viewSwitchChoice) this.viewSwitchStyle = viewSwitchChoice;
     const themeChoice = theme(saved.theme);
     if (themeChoice) this.theme = themeChoice;
     const accent = hexColor(saved.accentColor);
@@ -522,9 +476,7 @@ class Store {
           fontFamily: this.fontFamily,
           fontSize: this.fontSize,
           fontWeight: this.fontWeight,
-          showProjectOnAgenda: this.showProjectOnAgenda,
           boardCardSize: this.boardCardSize,
-          agendaCardSize: this.agendaCardSize,
           badgeStyle: this.badgeStyle,
           badgeRadius: this.badgeRadius,
           categoryStyle: this.categoryStyle,
@@ -536,11 +488,6 @@ class Store {
           sectionSurface: this.sectionSurface,
           sidebarWidth: this.sidebarWidth,
           sidebarSurface: this.sidebarSurface,
-          calendarDensity: this.calendarDensity,
-          calendarShowWeekends: this.calendarShowWeekends,
-          calendarHideCompletedByDefault: this.calendarHideCompletedByDefault,
-          calendarViewMode: this.calendarViewMode,
-          viewSwitchStyle: this.viewSwitchStyle,
           theme: this.theme,
           accentColor: this.accentColor,
           combatLayout: this.combatLayout,
@@ -558,9 +505,7 @@ class Store {
     this.fontFamily = 'noto-sans';
     this.fontSize = 12;
     this.fontWeight = 400;
-    this.showProjectOnAgenda = true;
     this.boardCardSize = 'compact';
-    this.agendaCardSize = 'compact';
     this.badgeStyle = 'soft';
     this.badgeRadius = 'rounded';
     this.categoryStyle = 'soft';
@@ -572,12 +517,6 @@ class Store {
     this.sectionSurface = 'panel';
     this.sidebarWidth = 'compact';
     this.sidebarSurface = 'panel';
-    this.calendarDensity = 'comfortable';
-    this.calendarShowWeekends = true;
-    this.calendarHideCompleted = true;
-    this.calendarHideCompletedByDefault = true;
-    this.calendarViewMode = 'month';
-    this.viewSwitchStyle = 'segmented';
     this.theme = 'graphite';
     this.accentColor = '#f97316';
     this.combatLayout = 'panel';
@@ -634,12 +573,11 @@ class Store {
     return this.editingTaskId ? this.cardById(this.editingTaskId) : null;
   }
 
-  /** Um card por id, do projeto carregado, do `@` ou da Agenda. */
+  /** Um card por id, do projeto carregado ou do `@`. */
   cardById(id: string): Card | null {
     return (
       this.cards.find((task) => task.id === id) ??
       this.noteTasks?.find((task) => task.id === id) ??
-      this.calendarTasks.find((task) => task.id === id) ??
       null
     );
   }
@@ -662,14 +600,11 @@ class Store {
   }
 
   /**
-   * Todos os cards conhecidos: o projeto carregado mais o acervo da Agenda. É a
-   * fonte dos seletores de local, facção e equipamento da Mesa.
+   * Todos os cards conhecidos: os do projeto carregado. É a fonte dos
+   * seletores de local, facção e equipamento da Mesa.
    */
   get knownTasks(): Card[] {
-    const map = new Map<string, Card>();
-    for (const task of this.calendarTasks) map.set(task.id, task);
-    for (const task of this.cards) map.set(task.id, task);
-    return [...map.values()];
+    return this.cards;
   }
 
   /** Tarefas abertas numa seção (`null` = Inbox). */
@@ -834,10 +769,6 @@ class Store {
     }
   }
 
-  setView(view: 'board' | 'calendar'): void {
-    this.view = view;
-  }
-
   async openCampaign(id: string): Promise<void> {
     this.activeCampaignId = id;
     this.selectedTaskId = null;
@@ -864,20 +795,6 @@ class Store {
   }
 
   // --- Módulo Mesa (fichas de DnD) -------------------------------------------
-
-  /** Herança do planejador: não existe Agenda neste app. */
-  openGlobalCalendar(): void {}
-
-  /** Tarefas com data de todos os projetos (o canvas usa como referência). */
-  get visibleCalendarTasks(): Card[] {
-    return this.calendarTasks;
-  }
-
-  /** Herança do planejador: carrega o conjunto de tarefas do canvas. */
-  async loadCalendarTasks(): Promise<void> {
-    const result = await this.run(() => api.listAllCards());
-    if (result) this.calendarTasks = result;
-  }
 
   /** Abre a aba Mesa. */
   async enterMesa(): Promise<void> {
@@ -2367,8 +2284,7 @@ class Store {
    */
   goToBoard(): void {
     // Já no board de uma campanha: `b` passa para a próxima em vez de ficar.
-    const cycling =
-      !this.showJournal && !this.showCanvas && !this.showMesa && this.view === 'board';
+    const cycling = !this.showJournal && !this.showCanvas && !this.showMesa;
     this.showJournal = false;
     this.showCanvas = false;
     this.showMesa = false;
@@ -2390,7 +2306,7 @@ class Store {
     this.journalEntries = entries.slice().sort((a, b) => a.position - b.position);
   }
 
-  /** Carrega os dias com anotação num intervalo (marcadores do calendário). */
+  /** Carrega os dias com anotação num intervalo. */
   async loadJournalDates(from: string, to: string): Promise<void> {
     const entries = await this.run(() => api.listJournal(`?from=${from}&to=${to}`));
     if (!entries) return;
@@ -2803,7 +2719,6 @@ class Store {
   taskForNode(node: CanvasNode): Card | null {
     if (!node.card_id) return null;
     return (
-      this.visibleCalendarTasks.find((t) => t.id === node.card_id) ??
       this.cards.find((t) => t.id === node.card_id) ??
       this.noteTasks?.find((t) => t.id === node.card_id) ??
       null
@@ -2911,7 +2826,6 @@ class Store {
       this.pendingMesaComposer = true;
       return;
     }
-    this.setView('board');
     // Sem Inbox no acervo da campanha: o card novo vai para a primeira seção.
     this.pendingNewSectionId =
       this.activeCampaignId
@@ -3078,7 +2992,7 @@ class Store {
       return;
     }
 
-    // O calendário global depende de eventos de todos os projetos, então
+    // O board e a Mesa dependem de eventos de todos os projetos, então
     // qualquer mudança relevante agenda uma recarga.
     if (
       event.entity === 'project' ||
@@ -3332,7 +3246,7 @@ class Store {
     return this.createCardInCampaign(pid, input);
   }
 
-  /** Cria uma tarefa em um projeto específico (ex.: pelo calendário global). */
+  /** Cria uma tarefa em um projeto específico (ex.: pela Mesa ou pelas notas). */
   async createCardInCampaign(
     projectId: string,
     input: {
@@ -3349,7 +3263,6 @@ class Store {
     if (task.campaign_id === this.activeCampaignId) {
       this.cards = [...this.cards, task];
     }
-    this.calendarTasks = [...this.calendarTasks, task];
     return task;
   }
 
@@ -3362,7 +3275,6 @@ class Store {
       // Migrou para outro projeto: sai da lista do projeto atual.
       this.cards = this.cards.filter((t) => t.id !== updated.id);
     }
-    this.calendarTasks = this.calendarTasks.map((t) => (t.id === updated.id ? updated : t));
     // Cards do `@`/embutidos podem vir de outra campanha: mantém a lista
     // completa em sincronia para o título e o status do embutido.
     this.noteTasks = this.noteTasks
@@ -3398,7 +3310,6 @@ class Store {
     const checklist = this.checklistItems.filter((c) => ids.has(c.card_id));
 
     this.cards = this.cards.filter((t) => !ids.has(t.id));
-    this.calendarTasks = this.calendarTasks.filter((t) => !ids.has(t.id));
     this.noteTasks = this.noteTasks
       ? this.noteTasks.filter((t) => !ids.has(t.id))
       : null;
@@ -3413,7 +3324,6 @@ class Store {
       hiddenTaskIds: [...ids],
       hiddenCanvasIds: [],
       restore: () => {
-        this.calendarTasks = this.mergeTasks(this.calendarTasks, cards);
         this.noteTasks = this.noteTasks ? this.mergeTasks(this.noteTasks, cards) : null;
         if (this.activeCampaignId) {
           const here = cards.filter((t) => t.campaign_id === this.activeCampaignId);
@@ -3461,7 +3371,6 @@ class Store {
   private subtreeOf(rootId: string): Card[] {
     const all = new Map<string, Card>();
     for (const t of this.cards) all.set(t.id, t);
-    for (const t of this.calendarTasks) all.set(t.id, t);
     for (const t of this.noteTasks ?? []) all.set(t.id, t);
 
     const result: Card[] = [];
@@ -3611,61 +3520,6 @@ class Store {
     });
   }
 
-  /** Cards de um dia do calendário, na ordem manual (`due_position`). */
-  private tasksInDay(dueDate: string): Card[] {
-    // A Agenda mantém todos os projetos carregados; usar essa lista deixa a
-    // ordem do dia consistente mesmo quando a visão é filtrada por projeto.
-    const source = this.calendarTasks.length > 0 ? this.calendarTasks : this.cards;
-    return this.sortCalendarTasks(source.filter((t) => t.due_date === dueDate));
-  }
-
-  /**
-   * Ordem padrão dos cards no calendário: abertos antes dos concluídos e,
-   * dentro de cada grupo, agrupados pela ordem dos projetos. A posição manual
-   * (`due_position`) vale dentro de cada grupo projeto/status.
-   */
-  sortCalendarTasks(cards: Card[]): Card[] {
-    const projectOrder = new Map(this.allCampaigns.map((project, index) => [project.id, index]));
-    return [...cards].sort((a, b) => {
-      if (a.completed !== b.completed) return a.completed ? 1 : -1;
-      const orderA = projectOrder.get(a.campaign_id) ?? Number.MAX_SAFE_INTEGER;
-      const orderB = projectOrder.get(b.campaign_id) ?? Number.MAX_SAFE_INTEGER;
-      if (orderA !== orderB) return orderA - orderB;
-      return (
-        (a.due_position ?? 0) - (b.due_position ?? 0) ||
-        a.created_at.localeCompare(b.created_at)
-      );
-    });
-  }
-
-  /**
-   * Move/reordena um card no calendário, inserindo antes/depois do card de
-   * referência (`anchorTaskId = null` = fim do dia). A posição fica salva no
-   * servidor em `due_position`, independente da ordem do board.
-   */
-  async moveTaskToDay(
-    cardId: string,
-    dueDate: string,
-    anchorTaskId: string | null,
-    place: 'before' | 'after' = 'before',
-  ): Promise<void> {
-    const destination = this.tasksInDay(dueDate).filter((t) => t.id !== cardId);
-
-    let index = destination.length;
-    if (anchorTaskId) {
-      const found = destination.findIndex((t) => t.id === anchorTaskId);
-      if (found >= 0) index = place === 'after' ? found + 1 : found;
-    }
-
-    const before = destination[index - 1]?.due_position;
-    const after = destination[index]?.due_position;
-
-    await this.updateCard(cardId, {
-      due_date: dueDate,
-      due_position: positionBetween(before, after),
-    });
-  }
-
   /**
    * Abre o card. `inline` é a listagem da Mesa: o card de NPC maximiza na
    * própria lista em vez de abrir a ficha na modal.
@@ -3684,7 +3538,7 @@ class Store {
     this.editingTaskId = id;
   }
 
-  /** Abre uma tarefa de qualquer projeto (ex.: clicada no calendário global). */
+  /** Abre uma tarefa de qualquer projeto (ex.: vinda de uma nota). */
   async openTaskInProject(projectId: string, cardId: string, inline = false): Promise<void> {
     if (projectId !== this.activeCampaignId) {
       await this.openCampaign(projectId);

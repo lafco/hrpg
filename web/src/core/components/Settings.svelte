@@ -3,12 +3,10 @@
   import { FONTS } from '../fonts';
   import {
     ACCENT_PRESETS,
-    CALENDAR_DENSITIES,
     SECTION_COLUMN_GAPS,
     SECTION_WIDTHS,
     SIDEBAR_WIDTHS,
     THEMES,
-    VIEW_SWITCH_STYLES,
   } from '../preferences';
   import { CONTENT_LANGS, contentLang, setContentLang } from '../content.svelte.js';
   import BadgeIcon from './BadgeIcon.svelte';
@@ -61,17 +59,6 @@
   const surfaces = [
     { id: 'panel', label: 'Com fundo (painel)' },
     { id: 'transparent', label: 'Sem fundo (minimal)' },
-  ];
-
-  const calendarDensities = [
-    { id: 'compact', label: 'Compacto' },
-    { id: 'normal', label: 'Normal' },
-    { id: 'comfortable', label: 'Confortável' },
-  ].filter((density) => density.id in CALENDAR_DENSITIES);
-
-  const calendarViewModes = [
-    { id: 'month', label: 'Mensal (padrão)' },
-    { id: 'week', label: 'Semanal' },
   ];
 
   function close() {
@@ -160,23 +147,6 @@
       </details>
 
       <details class="group">
-        <summary>Visualização (Board/Calendário)</summary>
-        <div class="group-body">
-          <label>
-            Estilo do seletor
-            <Select
-              bind:value={store.viewSwitchStyle}
-              ariaLabel="Estilo do seletor Board/Calendário"
-              options={VIEW_SWITCH_STYLES.map((style) => ({
-                value: style.id,
-                label: style.label,
-              }))}
-            />
-          </label>
-        </div>
-      </details>
-
-      <details class="group">
         <summary>Board (seções e cards)</summary>
         <div class="group-body">
           <label>
@@ -236,67 +206,6 @@
               ariaLabel="Fundo da barra lateral"
               options={surfaces.map((surface) => ({ value: surface.id, label: surface.label }))}
             />
-          </label>
-        </div>
-      </details>
-
-      <details class="group">
-        <summary>Calendário</summary>
-        <div class="group-body">
-          <label>
-            Tamanho do card
-            <Select
-              bind:value={store.agendaCardSize}
-              ariaLabel="Tamanho do card na agenda"
-              options={sizes.map((size) => ({ value: size.id, label: size.label }))}
-            />
-          </label>
-
-          <label>
-            Visão do calendário
-            <Select
-              bind:value={store.calendarViewMode}
-              ariaLabel="Visão do calendário"
-              options={calendarViewModes.map((mode) => ({
-                value: mode.id,
-                label: mode.label,
-              }))}
-            />
-          </label>
-
-          <label>
-            Densidade das células
-            <Select
-              bind:value={store.calendarDensity}
-              ariaLabel="Densidade das células"
-              options={calendarDensities.map((density) => ({
-                value: density.id,
-                label: density.label,
-              }))}
-            />
-          </label>
-
-          <label class="inline">
-            <input type="checkbox" bind:checked={store.calendarShowWeekends} />
-            Mostrar fins de semana
-          </label>
-
-          <label class="inline">
-            <input
-              type="checkbox"
-              checked={store.calendarHideCompletedByDefault}
-              onchange={(event) => {
-                const checked = (event.currentTarget as HTMLInputElement).checked;
-                store.calendarHideCompletedByDefault = checked;
-                store.calendarHideCompleted = checked;
-              }}
-            />
-            Ocultar concluídas por padrão
-          </label>
-
-          <label class="inline">
-            <input type="checkbox" bind:checked={store.showProjectOnAgenda} />
-            Nome do projeto no card
           </label>
         </div>
       </details>
@@ -529,17 +438,7 @@
     font-size: 12px;
   }
 
-  label.inline {
-    flex-direction: row;
-    align-items: center;
-    gap: 8px;
-    color: var(--text);
-    font-size: 14px;
-  }
 
-  label.inline input {
-    width: auto;
-  }
 
   label input[type='range'] {
     width: 100%;

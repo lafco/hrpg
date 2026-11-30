@@ -142,11 +142,9 @@
   }
 
   function openProject(id: string) {
-    store.showGlobalCalendar = false;
     store.showJournal = false;
     store.showCanvas = false;
     void store.openCampaign(id);
-    store.setView('board');
   }
 
   /** Card da Mesa: abre a aba do tipo e o card (o modal cobre a aba). */
@@ -263,7 +261,7 @@
 
     // Escopo de card: todos os projetos fora da Mesa; o acervo da campanha nela.
     if (scope === 'card') {
-      const list = rpg ? store.cards : store.visibleCalendarTasks;
+      const list = store.cards;
       return rankFuzzy(term, list, (t) => t.title, MAX).map((m) => ({
         id: `card-${m.item.id}`,
         label: m.item.title,

@@ -50,7 +50,6 @@
     root.style.setProperty('--font-app', fontStack(store.fontFamily));
     applyPreferences(root, {
       boardCardSize: store.boardCardSize,
-      agendaCardSize: store.agendaCardSize,
       badgeStyle: store.badgeStyle,
       badgeRadius: store.badgeRadius,
       categoryStyle: store.categoryStyle,
@@ -62,8 +61,6 @@
       sectionSurface: store.sectionSurface,
       sidebarWidth: store.sidebarWidth,
       sidebarSurface: store.sidebarSurface,
-      calendarDensity: store.calendarDensity,
-      calendarShowWeekends: store.calendarShowWeekends,
       theme: store.theme,
       accentColor: store.accentColor,
     });
@@ -74,9 +71,7 @@
     void store.fontFamily;
     void store.fontSize;
     void store.fontWeight;
-    void store.showProjectOnAgenda;
     void store.boardCardSize;
-    void store.agendaCardSize;
     void store.badgeStyle;
     void store.badgeRadius;
     void store.categoryStyle;
@@ -87,11 +82,6 @@
     void store.sectionSurface;
     void store.sidebarWidth;
     void store.sidebarSurface;
-    void store.calendarDensity;
-    void store.calendarShowWeekends;
-    void store.calendarHideCompletedByDefault;
-    void store.calendarViewMode;
-    void store.viewSwitchStyle;
     void store.theme;
     void store.accentColor;
     void store.combatLayout;
