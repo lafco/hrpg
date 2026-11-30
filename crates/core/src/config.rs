@@ -16,6 +16,11 @@ pub struct Config {
     pub media_dir: PathBuf,
     /// Tradução do stat block (API compatível com /chat/completions).
     pub translate: TranslateConfig,
+    /// Diretório dos backups automáticos (`VACUUM INTO` diário). `None` desliga
+    /// o job — é o que `HRPG_NO_BACKUP=1` faz.
+    pub backup_dir: Option<PathBuf>,
+    /// Quantos backups manter no diretório (os mais antigos saem).
+    pub backup_keep: usize,
 }
 
 
@@ -43,19 +48,26 @@ impl TranslateConfig {
     }
 }
 
-/// Diretório de dados do usuário: `$XDG_DATA_HOME/hrpg` ou
-/// `~/.local/share/hrpg`.
+/// Diretório de dados do usuário: `$XDG_DATA_HOME/hrpg`, `~/.local/share/hrpg`
+/// ou, no Windows, `%LOCALAPPDATA%\hrpg`.
 pub fn data_dir() -> anyhow::Result<PathBuf> {
-    let base = env::var("XDG_DATA_HOME")
-        .ok()
-        .map(PathBuf::from)
-        .filter(|dir| !dir.as_os_str().is_empty())
-        .or_else(|| {
-            env::var("HOME")
-                .ok()
-                .map(|home| PathBuf::from(home).join(".local").join("share"))
-        })
-        .context("sem XDG_DATA_HOME nem HOME: defina DATABASE_URL e MEDIA_DIR")?;
+    let nao_vazio = |nome: &str| {
+        env::var(nome)
+            .ok()
+            .map(PathBuf::from)
+            .filter(|dir| !dir.as_os_str().is_empty())
+    };
+
+    // Unix (XDG) primeiro; no Windows não existe `HOME` nem `XDG_DATA_HOME`,
+    // e o diretório por usuário é `%LOCALAPPDATA%` (fora do roaming).
+    let base = nao_vazio("XDG_DATA_HOME")
+        .or_else(|| nao_vazio("HOME").map(|home| home.join(".local").join("share")))
+        .or_else(|| nao_vazio("LOCALAPPDATA"))
+        .or_else(|| nao_vazio("APPDATA").map(|appdata| appdata.join("Local")))
+        .context(
+            "sem XDG_DATA_HOME, HOME, LOCALAPPDATA nem APPDATA: defina DATABASE_URL \
+             e MEDIA_DIR",
+        )?;
     let dir = base.join("hrpg");
     std::fs::create_dir_all(&dir)
         .with_context(|| format!("não consegui criar {}", dir.display()))?;
@@ -125,6 +137,31 @@ impl Config {
                 .unwrap_or(4096),
         };
 
+        // Backup diário embutido: o mesmo caminho serve Linux e Windows, sem
+        // depender de systemd nem do Agendador de Tarefas.
+        let backup_dir = if env::var("HRPG_NO_BACKUP").is_ok() {
+            None
+        } else {
+            let dir = env::var("BACKUP_DIR")
+                .ok()
+                .map(PathBuf::from)
+                .filter(|dir| !dir.as_os_str().is_empty())
+                .or_else(|| data_dir().ok().map(|dir| dir.join("backups")));
+            match &dir {
+                Some(dir) => std::fs::create_dir_all(dir)
+                    .with_context(|| format!("não consegui criar {}", dir.display()))?,
+                None => tracing::warn!(
+                    "sem diretório de backups (defina BACKUP_DIR ou rode com HRPG_NO_BACKUP=1)"
+                ),
+            }
+            dir
+        };
+        let backup_keep = env::var("BACKUP_KEEP")
+            .ok()
+            .and_then(|value| value.trim().parse::<usize>().ok())
+            .filter(|value| *value > 0)
+            .unwrap_or(14);
+
         Ok(Self {
             database_url,
             bind_addr,
@@ -132,6 +169,8 @@ impl Config {
             static_dir,
             media_dir,
             translate,
+            backup_dir,
+            backup_keep,
         })
     }
 

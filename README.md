@@ -62,6 +62,13 @@ Banco e imagens ficam em `~/.local/share/hrpg` (Linux) ou
 | `MEDIA_DIR` | `<dados>/media` | imagens enviadas |
 | `APP_TOKEN` | — | exige Bearer token em `/api/v1` |
 | `HRPG_NO_OPEN` | — | `1` = não abre o navegador no boot |
+| `BACKUP_DIR` | `<dados>/backups` | onde o backup diário grava |
+| `BACKUP_KEEP` | `14` | quantos backups manter |
+| `HRPG_NO_BACKUP` | — | `1` = desliga o backup diário |
+
+O servidor faz `VACUUM INTO` no boot e a cada 24 h — cópia consistente do
+arquivo SQLite sem parar o serviço, no Linux e no Windows. `.env.example` lista
+todas as variáveis.
 
 `hrpg-server --version` e `--help` respondem sem subir o servidor.
 
@@ -120,12 +127,15 @@ Feito:
 
 Falta:
 
-1. **Distribuição** — workflow de release próprio (Linux/macOS/Windows),
-   instalador (`install.sh`/zip) e documentação para quem chega de fora.
-2. **Windows** — `data_dir()` ainda não cai para `%LOCALAPPDATA%`; o primeiro
-   run morre sem `HOME`.
-3. **Backup** — sem `VACUUM INTO` diário no servidor.
-4. **Identidade** — ícone, título e chave de preferências ainda dizem `kangen`.
+1. **Publicação** — o repositório é privado: decidir se vira público ou se os
+   pacotes vão para um `/baixar` do servidor, para o link da release funcionar
+   para quem chega de fora.
+2. **Verificação visual** — `scripts/ui-check.sh` precisa de Chrome/Chromium na
+   máquina; a última passada foi antes do corte de vocabulário.
+3. **Instalador com UI** (Inno/NSIS no Windows, `.deb`/AppImage no Linux) e
+   assinatura de código — hoje é zip/tar.gz + script.
+4. **Limpeza no kangen** — as tabelas `dnd_*` continuam lá, com os dados; só
+   saem depois de o acervo importado aqui estar validado no uso.
 
 ## Testes
 
