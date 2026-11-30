@@ -217,7 +217,8 @@ copia(
     "canvases", "canvases",
     {"id": "id", "name": "name", "project_id": "campaign_id", "position": "position",
      "locked": "locked", "created_at": "created_at", "updated_at": "updated_at"},
-    where=f"WHERE project_id IN ({ids_destino}) OR project_id IS NULL",
+    # Só os mapas das campanhas importadas: canvas sem projeto é do planejador.
+    where=f"WHERE project_id IN ({ids_destino})",
 )
 copia(
     "canvas_nodes", "canvas_nodes",
@@ -297,18 +298,26 @@ for tabela in ("monsters", "spells"):
 # --- tradução do catálogo (o seed traz o original; o trabalho é do usuário) --
 if args.atualizar_catalogo:
     for tabela in ("monsters", "spells"):
+        # `portrait_url` existe em monsters e não em spells: o UPDATE só toca as
+        # colunas que as duas tabelas têm.
+        campos = [
+            campo
+            for campo in ("translation", "translated_at", "notes", "color", "portrait_url")
+            if campo in colunas(origem, tabela) and campo in colunas(destino, tabela)
+        ]
+        if "translation" not in campos:
+            continue
         linhas = origem.execute(
-            f"SELECT source, name, translation, translated_at, notes, color, portrait_url "
-            f"FROM {tabela} WHERE translation IS NOT NULL AND translation NOT IN ('', '{{}}')"
+            f"SELECT source, name, {', '.join(campos)} FROM {tabela} "
+            "WHERE translation IS NOT NULL AND translation NOT IN ('', '{}')"
         ).fetchall()
         atualizadas = 0
         for linha in linhas:
             cur = destino.execute(
-                f"UPDATE {tabela} SET translation = ?, translated_at = ?, notes = ?, "
-                f"color = ?, portrait_url = ? "
-                f"WHERE source IS ? AND name = ? AND campaign_tag_id IS NULL",
-                (linha["translation"], linha["translated_at"], linha["notes"],
-                 linha["color"], linha["portrait_url"], linha["source"], linha["name"]),
+                f"UPDATE {tabela} SET "
+                + ", ".join(f"{campo} = ?" for campo in campos)
+                + " WHERE source IS ? AND name = ? AND campaign_tag_id IS NULL",
+                tuple(linha[campo] for campo in campos) + (linha["source"], linha["name"]),
             )
             atualizadas += cur.rowcount
         print(f"{tabela + ' (tradução)':<20} {atualizadas:>5} linhas")

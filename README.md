@@ -1,7 +1,7 @@
 # hrpg
 
-Servidor de mesa de RPG num arquivo só: API, banco SQLite e (em breve) SPA no
-mesmo binário. Nasceu como o vertical de RPG dentro do kangen e agora é
+Servidor de mesa de RPG num arquivo só: API, banco SQLite e SPA no mesmo
+binário. Nasceu como o vertical de RPG dentro do kangen e agora é
 aplicação independente — banco próprio, porta própria, deploy próprio, sem
 nenhuma dependência do kangen (nem por path, nem por submodule).
 
@@ -45,6 +45,30 @@ projetos internos (`Notas`, `Mesa`) e a campanha inicial, e abre o navegador.
 | `tools/` | `rpg-flow.py`: exercita a API de ponta a ponta (82 passos) |
 | `scripts/smoke.sh` | sobe um banco temporário e roda o `rpg-flow.py` |
 
+## Trazer dados do kangen
+
+O acervo que hoje está no banco do kangen entra com um script, que traduz o
+vocabulário antigo (`projects` → `campaigns`, `tasks` → `cards`,
+`journal_entries` → `notes`) e só leva conteúdo de RPG: campanhas de perfil
+`dnd` mais os containers `Mesa` e `Notas`, com as seções, cards, sessões,
+vínculos, canvas, fichas de NPC, encontros e combate delas.
+
+```sh
+# 1. o destino precisa ter passado por um boot (migrações + catálogo)
+./target/release/hrpg-server     # cria ~/.local/share/hrpg/hrpg.db; Ctrl-C depois
+
+# 2. importa (idempotente por id; `--atualizar-catalogo` traz a tradução do
+#    bestiário e das magias que já existe na origem)
+python3 tools/import-arquivo.py ~/.local/share/kangen/kangen.db \
+    ~/.local/share/hrpg/hrpg.db --atualizar-catalogo
+
+# 3. as imagens são arquivos: copie junto
+cp ~/.local/share/kangen/media/* ~/.local/share/hrpg/media/
+```
+
+Use uma cópia da origem (`~/.local/share/kangen/backups/`) ou um `VACUUM INTO`
+se o kangen estiver rodando. O script só lê a origem.
+
 ## Estado da separação
 
 Feito:
@@ -53,20 +77,22 @@ Feito:
   as rotas de campanha/notas/canvas.
 - **SPA própria** — `web/` é uma app Vite: sidebar com `Notas · Mesa · Canvas ·
   campanhas`, sem Agenda, sem Plantas, sem seletor de perfil e sem o modo `hrpg`
-  do kangen. As telas herdadas (Board, TaskCard, TaskModal, Journal, Canvas) e
-  as de RPG (Mesa, fichas, bestiário, combate) convivem aqui.
+  do kangen.
+- **Vocabulário** — `campaigns`, `cards`, `notes` e `note_links`, com o
+  código acompanhando; sem perfil, calendário, plantas,
+  coluna Done, balões, categorias nem editor de vencimento herdados.
+- **Dados** — acervo do kangen importado com `tools/import-arquivo.py`.
 - **Testes** — 82 passos de API (`scripts/smoke.sh`) e 26 passos de interface
   no navegador (`scripts/ui-check.sh`), ambos contra banco descartável.
 
 Falta:
 
-1. **Vocabulário** — o schema ainda usa nomes herdados: campanha é `projects`,
-   NPC é `tasks`, sessão/nota é `journal_entries`. As tabelas têm de virar
-   `campaigns`, `npcs`, `sessions`, `notes` — com migração dos dados. Sobrou
-   também código inerte dessa herança (campos `profile`, `plant_id`,
-   `showPlantas`, `view`/calendário) que só some nessa etapa.
-2. **Distribuição** — workflow de release próprio (Linux/macOS/Windows),
-   `/baixar` e documentação para quem chega de fora.
+1. **Distribuição** — workflow de release próprio (Linux/macOS/Windows),
+   instalador (`install.sh`/zip) e documentação para quem chega de fora.
+2. **Windows** — `data_dir()` ainda não cai para `%LOCALAPPDATA%`; o primeiro
+   run morre sem `HOME`.
+3. **Backup** — sem `VACUUM INTO` diário no servidor.
+4. **Identidade** — ícone, título e chave de preferências ainda dizem `kangen`.
 
 ## Testes
 
