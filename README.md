@@ -22,6 +22,39 @@ migrações, carrega o catálogo embutido (12 classes, 10 espécies, 16
 antecedentes, 77 talentos, 688 itens, 393 magias, 573 monstros), cria os
 projetos internos (`Notas`, `Mesa`) e a campanha inicial, e abre o navegador.
 
+## Instalar (sem compilar)
+
+Cada release publica três pacotes com o binário, a SPA embutida e o que o
+sistema precisa para instalar:
+
+| Pacote | Conteúdo |
+|---|---|
+| `hrpg-linux-x86_64.tar.gz` | binário, `install.sh`, unit do systemd, atalho, LEIA-ME |
+| `hrpg-macos-arm64.tar.gz` | binário, `install.sh`, atalho, LEIA-ME |
+| `hrpg-windows-x86_64.zip` | `hrpg.exe`, `hrpg.bat`, `hrpg.vbs`, LEIA-ME |
+
+Linux/macOS:
+
+```sh
+tar -xzf hrpg-linux-x86_64.tar.gz
+cd hrpg-linux-x86_64
+./install.sh                # binário em ~/.local/bin + serviço do systemd --user
+./install.sh --no-service   # só o binário
+./install.sh --uninstall    # remove o que o script instalou (dados ficam)
+```
+
+Windows: descompacte o zip em `%LOCALAPPDATA%\Programs\hrpg` e abra
+`hrpg.bat` (ou `hrpg.vbs`, sem console). O `scripts/install-windows.ps1` faz
+isso e cria os atalhos:
+
+```powershell
+irm https://raw.githubusercontent.com/lafco/hrpg/main/scripts/install-windows.ps1 | iex
+```
+
+O app escuta em `http://127.0.0.1:8790` e abre o navegador no primeiro run.
+Banco e imagens ficam em `~/.local/share/hrpg` (Linux) ou
+`%LOCALAPPDATA%\hrpg` (Windows); a desinstalação não toca neles.
+
 | Variável | Padrão | Para quê |
 |---|---|---|
 | `DATABASE_URL` | `~/.local/share/hrpg/hrpg.db` | arquivo do banco (SQLite) |

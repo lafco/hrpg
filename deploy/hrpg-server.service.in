@@ -1,0 +1,14 @@
+[Unit]
+Description=hrpg (mesa de RPG num binário: API, SPA e banco SQLite)
+Documentation=https://github.com/lafco/hrpg
+After=network-online.target
+
+[Service]
+Type=simple
+ExecStart=@BIN@
+Environment=HRPG_NO_OPEN=1
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

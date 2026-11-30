@@ -1,0 +1,117 @@
+name: Release (binário único)
+
+# Gera o binário com a SPA embutida (feature `embed`) e os pacotes de instalação
+# para Linux, macOS e Windows. É o download que a pessoa extrai e roda, sem
+# Docker e sem compilar nada.
+#
+# Rode manualmente em Actions > "Release (binário único)" > Run workflow, ou
+# crie uma tag `v*` para publicar a release.
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            alvo: linux-x86_64
+          - os: macos-latest
+            alvo: macos-arm64
+          - os: windows-latest
+            alvo: windows-x86_64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: .
+
+      # A SPA entra no binário: precisa existir antes do cargo build.
+      - name: Build da SPA
+        run: |
+          npm --prefix web ci
+          npm --prefix web run build
+
+      - name: Build do binário
+        shell: bash
+        env:
+          # `--version` mostra a tag (v0.1.0 -> 0.1.0); sem tag, a versão do crate.
+          HRPG_VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
+        run: cargo build --release -p hrpg-server --features embed
+
+      # O pacote leva SPA, LEIA-ME, checksums e, no Linux/macOS, o install.sh.
+      - name: Empacotar
+        shell: bash
+        env:
+          HRPG_VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
+        run: bash scripts/package.sh "${{ matrix.alvo }}"
+
+      - name: Smoke do binário (Linux)
+        if: matrix.alvo == 'linux-x86_64'
+        shell: bash
+        run: |
+          # O pacote tem de subir, responder o /health e criar o banco.
+          export DATABASE_URL="$(mktemp -u /tmp/hrpg-release-XXXXXX.db)"
+          export MEDIA_DIR="$(mktemp -d /tmp/hrpg-release-media-XXXXXX)"
+          export BIND_ADDR=127.0.0.1:8899 HRPG_NO_OPEN=1
+          tar -xzf dist/hrpg-linux-x86_64.tar.gz -C /tmp
+          /tmp/hrpg-linux-x86_64/hrpg-linux-x86_64 --version
+          /tmp/hrpg-linux-x86_64/hrpg-linux-x86_64 &
+          for _ in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:8899/health > /dev/null && break
+            sleep 0.5
+          done
+          curl -fsS http://127.0.0.1:8899/health
+          kill %1
+
+      # Cada alvo sobe o seu checksum: `merge-multiple` do download sobrescreve
+      # arquivo de mesmo nome, então o SHA256SUMS final é montado depois.
+      - name: Renomear checksum do alvo
+        shell: bash
+        run: mv dist/SHA256SUMS.txt "dist/SHA256SUMS-${{ matrix.alvo }}.txt"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hrpg-${{ matrix.alvo }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Checksums de todos os pacotes
+        run: |
+          cd dist
+          # Um SHA256SUMS por alvo; junta tudo num arquivo só.
+          cat SHA256SUMS-*.txt | sort -k2 > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/hrpg-linux-x86_64.tar.gz
+            dist/hrpg-macos-arm64.tar.gz
+            dist/hrpg-windows-x86_64.zip
+            dist/SHA256SUMS.txt
+          fail_on_unmatched_files: true

@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+#
+# Instala o hrpg a partir do pacote (tar.gz): binário em ~/.local/bin, unit do
+# systemd --user e atalho no menu de aplicativos. Sem sudo, sem root.
+#
+#   ./install.sh                # instala e sobe o serviço
+#   ./install.sh --no-service   # só o binário e o atalho
+#   ./install.sh --uninstall    # remove o que este script instalou
+#
+# O banco e as imagens ficam em ${XDG_DATA_HOME:-~/.local/share}/hrpg e não
+# são tocados pela desinstalação.
+set -euo pipefail
+
+AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+BIN_DIR="${HOME}/.local/bin"
+UNIT_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
+APPS_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
+UNIT=hrpg-server.service
+ATALHO=hrpg.desktop
+BINARIO_INSTALADO=hrpg-server
+
+servico=1
+acao=instalar
+for arg in "$@"; do
+  case "$arg" in
+    --no-service) servico=0 ;;
+    --uninstall) acao=remover ;;
+    -h|--help)
+      sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
+      exit 0
+      ;;
+    *)
+      echo "opção desconhecida: $arg" >&2
+      exit 2
+      ;;
+  esac
+done
+
+tem_systemctl() {
+  command -v systemctl >/dev/null 2>&1 && [[ -d "$UNIT_DIR" || -n "${XDG_RUNTIME_DIR:-}" ]]
+}
+
+if [[ "$acao" == remover ]]; then
+  if tem_systemctl && [[ -f "$UNIT_DIR/$UNIT" ]]; then
+    systemctl --user disable --now "$UNIT" 2>/dev/null || true
+  fi
+  rm -f "$UNIT_DIR/$UNIT" "$BIN_DIR/$BINARIO_INSTALADO" "$APPS_DIR/$ATALHO"
+  if tem_systemctl; then systemctl --user daemon-reload 2>/dev/null || true; fi
+  echo "hrpg removido. Banco e imagens continuam em ${XDG_DATA_HOME:-$HOME/.local/share}/hrpg"
+  exit 0
+fi
+
+BINARIO=""
+for candidato in "$AQUI/hrpg-linux-x86_64" "$AQUI/hrpg-server" "$AQUI/hrpg"; do
+  [[ -f "$candidato" ]] && { BINARIO="$candidato"; break; }
+done
+if [[ -z "$BINARIO" ]]; then
+  echo "binário não encontrado ao lado deste script; descompacte o pacote inteiro" >&2
+  exit 1
+fi
+
+mkdir -p "$BIN_DIR" "$APPS_DIR"
+install -m 0755 "$BINARIO" "$BIN_DIR/$BINARIO_INSTALADO"
+echo "binário: $BIN_DIR/$BINARIO_INSTALADO"
+
+# Atalho no menu: abre o app no navegador (o servidor é o serviço, não o atalho).
+if [[ -f "$AQUI/hrpg.desktop" ]]; then
+  cp "$AQUI/hrpg.desktop" "$APPS_DIR/$ATALHO"
+  chmod 0644 "$APPS_DIR/$ATALHO"
+  command -v update-desktop-database >/dev/null 2>&1 &&
+    update-desktop-database "$APPS_DIR" 2>/dev/null || true
+  echo "atalho: $APPS_DIR/$ATALHO"
+fi
+
+if [[ "$servico" == 1 && -f "$AQUI/$UNIT" ]]; then
+  if tem_systemctl; then
+    mkdir -p "$UNIT_DIR"
+    # A unit do pacote usa @BIN@; o banco fica no diretório de dados padrão.
+    sed "s|@BIN@|$BIN_DIR/$BINARIO_INSTALADO|g" "$AQUI/$UNIT" > "$UNIT_DIR/$UNIT"
+    systemctl --user daemon-reload
+    systemctl --user enable "$UNIT"
+    # `restart` (e não `--now`) para a atualização valer na hora: numa
+    # instalação nova o serviço estava parado, numa atualização está rodando
+    # com o binário antigo — `enable --now` não reinicia o que já subiu.
+    systemctl --user restart "$UNIT"
+    echo "serviço: $UNIT (systemctl --user status $UNIT)"
+    echo "abra http://127.0.0.1:8790"
+  else
+    echo "systemd --user não disponível: rode '$BIN_DIR/$BINARIO_INSTALADO' quando quiser o app"
+  fi
+fi
