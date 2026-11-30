@@ -131,7 +131,6 @@
         ['j / k', 'Próximo / anterior'],
         ['h / l', 'Coluna anterior / próxima'],
         ['Enter', 'Abrir'],
-        ['t', 'Checklist'],
         ['[ / ]', 'Seção anterior / próxima'],
         ['Delete', 'Remover'],
       ],
@@ -477,8 +476,6 @@
     if (store.editingTaskId) return;
     // A ficha aberta na Mesa também.
     if (store.editingCharacterId) return;
-    // O balão de checklist aberto tem os próprios atalhos (j/k, `a`, ...).
-    if (store.checklistTaskId) return;
     // O menu de um `Select` aberto responde às setas e ao Enter sozinho.
     if (selectMenuOpen()) return;
     if (isTyping(event.target)) return;
@@ -602,12 +599,6 @@
         }
         break;
       }
-      case 't':
-        if (!store.showCanvas && store.selectedTaskId) {
-          event.preventDefault();
-          store.requestChecklist();
-        }
-        break;
       case '[':
         if (store.showMesa) {
           event.preventDefault();
@@ -655,7 +646,7 @@
       return true;
     }
     // Modal aberto: a tecla é dele (e a camada dele é a de cima).
-    if (store.editingTaskId || store.editingCharacterId || store.checklistTaskId) return false;
+    if (store.editingTaskId || store.editingCharacterId) return false;
     if (selectMenuOpen()) return false;
     // Na Mesa o Enter abre a sessão pondo o cursor no título: `Esc` sai do
     // campo e devolve o foco para a navegação.

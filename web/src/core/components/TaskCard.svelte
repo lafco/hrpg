@@ -1,16 +1,12 @@
 <script lang="ts">
-  import { tick } from 'svelte';
   import { store } from '../store.svelte.js';
-  import BadgeIcon from './BadgeIcon.svelte';
   import Icon from './Icon.svelte';
   import Portrait from './Portrait.svelte';
   import type { Card } from '../types';
   import { attitudeLabel, npcIdentityLine, statusLabel } from '../npc.js';
 
-  let { task, global = false, showProject = false, draggable = true, sheetInline = false }: {
+  let { task, draggable = true, sheetInline = false }: {
     task: Card;
-    global?: boolean;
-    showProject?: boolean;
     /** Desabilita arrastar (ex.: cards da Mesa, que não têm ordem). */
     draggable?: boolean;
     /** Abre a ficha do NPC maximizada na lista, em vez de numa modal. */
@@ -20,23 +16,7 @@
   let dragOver = $state(false);
   /** Onde o card solto entra em relação a este: acima ou abaixo. */
   let dropPlace = $state<'before' | 'after'>('before');
-  let showChecklist = $state(false);
-  let popLeft = $state(0);
-  let popTop = $state(0);
-  let newItem = $state('');
-  let badgeEl = $state<HTMLButtonElement | null>(null);
   let cardEl = $state<HTMLElement | null>(null);
-  let popEl = $state<HTMLDivElement | null>(null);
-  let addInputEl = $state<HTMLInputElement | null>(null);
-  let showChildren = $state(false);
-  let kidsLeft = $state(0);
-  let kidsTop = $state(0);
-
-  // Balão de categorias (aberto pelo menu de botão direito).
-  let showCategories = $state(false);
-  let catsLeft = $state(0);
-  let catsTop = $state(0);
-  let newCategory = $state('');
 
   // Menu de contexto (botão direito).
   let menuOpen = $state(false);
@@ -46,34 +26,6 @@
   const project = $derived(store.campaigns.find((p) => p.id === task.campaign_id) ?? null);
   /** Cor do projeto (definida pelo usuário), usada para diferenciar os cards. */
   const projectColor = $derived(project?.color ?? 'var(--accent)');
-  /** Rótulo do projeto no card. */
-  const projectLabel = $derived(project?.name ?? '');
-  const checklist = $derived(store.checklistOfTask(task.id));
-  const doneChecklist = $derived(checklist.filter((i) => i.done).length);
-  const children = $derived(store.childrenOfTask(task.id));
-
-  /** Categorias aplicadas ao card e as disponíveis no projeto. */
-  const categories = $derived(store.categoriesOfTask(task.id));
-  const projectCategories = $derived(store.categoriesForProject(task.campaign_id));
-  /** Mostra no máximo três chips; o restante vira um contador. */
-  const shownCategories = $derived(categories.slice(0, 3));
-  const extraCategories = $derived(categories.length - shownCategories.length);
-
-  const recurrenceLabels: Record<string, string> = {
-    daily: 'diária',
-    weekly: 'semanal',
-    monthly: 'mensal',
-    yearly: 'anual',
-  };
-  const recurrenceLabel = $derived(
-    task.recurrence_freq ? (recurrenceLabels[task.recurrence_freq] ?? '') : '',
-  );
-
-  /**
-   * Card de campanha: mostra só o título. O acervo é uma lista de referência,
-   * não uma tarefa com prazo, repetição ou categoria.
-   */
-  const lean = true;
   /** Encontro de combate: mostra o resumo dos monstros e o local na lista. */
   const encounter = $derived(store.isEncounter(task));
   /** Local e região do encontro (o local é um card de "Locais" ou "Regiões"). */
@@ -98,15 +50,6 @@
   function notesPreview(text: string): string {
     return text.replace(/^\s*Livro:[^\n]*\n+/, '').trim();
   }
-
-  /** Se há algum balão (data, repetição, checklist, filhos) a exibir. */
-  const hasMeta = $derived(
-    !lean &&
-      (!!task.due_date ||
-        !!task.recurrence_freq ||
-        checklist.length > 0 ||
-        children.length > 0),
-  );
 
   function onDragStart(event: DragEvent) {
     if (!draggable) {
@@ -138,50 +81,15 @@
     store.moveTaskRelative(draggedId, task.section_id, task.id, dropPlace);
   }
 
-  /** Abre o balão do checklist já posicionado (coordenadas de tela). */
-  function openChecklistAt(x: number, y: number) {
-    const width = 240;
-    const height = 280;
-    popLeft = Math.max(8, Math.min(x, window.innerWidth - width - 8));
-    popTop = Math.max(8, Math.min(y, window.innerHeight - height - 8));
-    showChecklist = true;
-    store.checklistTaskId = task.id;
-  }
-
-  /** Posiciona o balão do checklist logo abaixo do elemento âncora. */
-  function placeChecklist(anchor: HTMLElement) {
-    const rect = anchor.getBoundingClientRect();
-    openChecklistAt(rect.left, rect.bottom + 6);
-  }
-
-  /** Abre/echa o balão do checklist sem abrir a edição. */
-  function toggleChecklist(event: MouseEvent) {
-    event.stopPropagation();
-    if (showChecklist) {
-      showChecklist = false;
-      return;
-    }
-    placeChecklist(event.currentTarget as HTMLElement);
-  }
-
-  function closeChecklist() {
-    showChecklist = false;
-    if (store.checklistTaskId === task.id) store.checklistTaskId = null;
-  }
-
   // --- Menu de contexto (botão direito) --------------------------------------
 
   /** Dimensões aproximadas do menu, para mantê-lo dentro da viewport. */
   const MENU_WIDTH = 168;
-  /** Card de campanha não tem categorias nem checklist: o menu fica com duas ações. */
-  const MENU_HEIGHT = $derived(lean ? 96 : 168);
+  const MENU_HEIGHT = 96;
 
   function openMenu(event: MouseEvent) {
     event.preventDefault();
     event.stopPropagation();
-    closeChecklist();
-    closeChildren();
-    closeCategories();
     store.selectTask(task.id);
     menuLeft = Math.max(8, Math.min(event.clientX, window.innerWidth - MENU_WIDTH - 8));
     menuTop = Math.max(8, Math.min(event.clientY, window.innerHeight - MENU_HEIGHT - 8));
@@ -194,72 +102,13 @@
 
   function menuEdit() {
     closeMenu();
-    if (global) void store.openTaskInProject(task.campaign_id, task.id);
-    else store.openTask(task.id);
+    store.openTask(task.id);
   }
 
   function menuDelete() {
     closeMenu();
     void store.deleteCard(task.id);
   }
-
-  /** Abre o checklist (criando um novo item se estiver vazio) na posição do menu. */
-  function menuChecklist() {
-    const x = menuLeft;
-    const y = menuTop;
-    closeMenu();
-    openChecklistAt(x, y);
-  }
-
-  // --- Categorias do card -----------------------------------------------------
-
-  function openCategoriesAt(x: number, y: number) {
-    const width = 230;
-    const height = 300;
-    catsLeft = Math.max(8, Math.min(x, window.innerWidth - width - 8));
-    catsTop = Math.max(8, Math.min(y, window.innerHeight - height - 8));
-    showCategories = true;
-  }
-
-  function menuCategories() {
-    const x = menuLeft;
-    const y = menuTop;
-    closeMenu();
-    openCategoriesAt(x, y);
-  }
-
-  function closeCategories() {
-    showCategories = false;
-  }
-
-  async function addCategory(event: SubmitEvent) {
-    event.preventDefault();
-    const value = newCategory.trim();
-    if (!value) return;
-    const category = await store.createCategory(task.campaign_id, value);
-    if (!category) return;
-    newCategory = '';
-    if (!store.hasCategory(task.id, category.id)) {
-      await store.toggleTaskCategory(task.id, category.id);
-    }
-  }
-
-  // Fecha o balão de categorias ao apertar Esc, rolar a página ou redimensionar.
-  $effect(() => {
-    if (!showCategories) return;
-    const onEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') closeCategories();
-    };
-    const close = () => closeCategories();
-    window.addEventListener('keydown', onEscape);
-    window.addEventListener('scroll', close, true);
-    window.addEventListener('resize', close);
-    return () => {
-      window.removeEventListener('keydown', onEscape);
-      window.removeEventListener('scroll', close, true);
-      window.removeEventListener('resize', close);
-    };
-  });
 
   // Fecha o menu ao apertar Esc, rolar a página ou redimensionar a janela.
   $effect(() => {
@@ -278,129 +127,6 @@
     };
   });
 
-  /** Itens de marcar/desmarcar do balão, na ordem exibida. */
-  function checkRows(): HTMLButtonElement[] {
-    return popEl ? Array.from(popEl.querySelectorAll<HTMLButtonElement>('.check-row')) : [];
-  }
-
-  /** Foca o item de índice `i` (limitado à lista), mantendo-o visível. */
-  function focusRow(i: number): void {
-    const rows = checkRows();
-    if (rows.length === 0) return;
-    const row = rows[Math.max(0, Math.min(i, rows.length - 1))];
-    row.focus({ preventScroll: true });
-    row.scrollIntoView({ block: 'nearest' });
-  }
-
-  /** Move o foco entre os itens com `j`/`k`, a partir do item atual. */
-  function moveRow(delta: number): void {
-    const rows = checkRows();
-    if (rows.length === 0) return;
-    const current = rows.indexOf(document.activeElement as HTMLButtonElement);
-    if (current === -1) {
-      focusRow(delta > 0 ? 0 : rows.length - 1);
-      return;
-    }
-    focusRow(current + delta);
-  }
-
-  /** Foca o campo de novo item (atalho `a`). */
-  function focusAddInput(): void {
-    addInputEl?.focus();
-    addInputEl?.select();
-  }
-
-  /** Marca/desmarca o item focado (atalho `x`). */
-  function toggleActiveRow(): void {
-    const idx = checkRows().indexOf(document.activeElement as HTMLButtonElement);
-    const item = idx >= 0 ? checklist[idx] : undefined;
-    if (item) void store.updateChecklistItem(item.id, { done: !item.done });
-  }
-
-  async function addChecklistItem(event: SubmitEvent) {
-    event.preventDefault();
-    const value = newItem.trim();
-    if (!value) return;
-    await store.addChecklistItem(task.id, value);
-    newItem = '';
-  }
-
-  // Atalhos do balão de checklist, que tem o foco enquanto está aberto.
-  $effect(() => {
-    if (!showChecklist) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.metaKey || event.ctrlKey || event.altKey) return;
-      const el = event.target instanceof HTMLElement ? event.target : null;
-      const typing =
-        !!el && (el.isContentEditable || el.tagName === 'INPUT' || el.tagName === 'TEXTAREA');
-
-      if (event.key === 'Escape') {
-        // No campo de novo item, Esc volta para a lista em vez de fechar.
-        if (typing && el === addInputEl) {
-          event.preventDefault();
-          el.blur();
-          focusRow(0);
-        } else if (!typing) {
-          event.preventDefault();
-          closeChecklist();
-        }
-        return;
-      }
-      if (typing) return; // digitando: deixa o campo tratar as teclas
-
-      switch (event.key) {
-        case 'j':
-        case 'ArrowDown':
-          event.preventDefault();
-          moveRow(1);
-          break;
-        case 'k':
-        case 'ArrowUp':
-          event.preventDefault();
-          moveRow(-1);
-          break;
-        case 'a':
-          event.preventDefault();
-          focusAddInput();
-          break;
-        case 'x':
-          event.preventDefault();
-          toggleActiveRow();
-          break;
-        case 't':
-          event.preventDefault();
-          closeChecklist();
-          break;
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  });
-
-  // Ao abrir, foca o primeiro item para permitir navegar com j/k de imediato
-  // (ou o campo de texto, se ainda não há itens).
-  $effect(() => {
-    if (!showChecklist) return;
-    void tick().then(() => (checkRows().length > 0 ? focusRow(0) : focusAddInput()));
-  });
-
-  // Ao desmontar o card, libera o keymap global se este balão estava aberto.
-  $effect(() => () => {
-    if (store.checklistTaskId === task.id) store.checklistTaskId = null;
-  });
-
-  $effect(() => {
-    if (store.editingTaskId === task.id) closeChecklist();
-  });
-
-  // Atalho `t`: abre o checklist do card selecionado.
-  $effect(() => {
-    if (store.pendingChecklist && store.selectedTaskId === task.id) {
-      store.pendingChecklist = false;
-      if (badgeEl) placeChecklist(badgeEl);
-    }
-  });
-
   // Mantém o card selecionado visível ao navegar por teclado.
   let wasSelected = false;
   $effect(() => {
@@ -410,95 +136,20 @@
     }
     wasSelected = selected;
   });
-
-  function formatDue(date: string | null): string {
-    if (!date) return '';
-    const [year, month, day] = date.split('-');
-    return `${day}/${month}/${year}`;
-  }
-
-  function placeChildren(anchor: HTMLElement) {
-    const rect = anchor.getBoundingClientRect();
-    const width = 260;
-    const height = 280;
-    kidsLeft = Math.max(8, Math.min(rect.left, window.innerWidth - width - 8));
-    kidsTop = Math.max(8, Math.min(rect.bottom + 6, window.innerHeight - height - 8));
-    showChildren = true;
-  }
-
-  function toggleChildren(event: MouseEvent) {
-    event.stopPropagation();
-    if (showChildren) {
-      showChildren = false;
-      return;
-    }
-    placeChildren(event.currentTarget as HTMLElement);
-  }
-
-  function closeChildren() {
-    showChildren = false;
-  }
-
-  $effect(() => {
-    if (!showChildren) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') showChildren = false;
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  });
-
-  $effect(() => {
-    if (store.editingTaskId === task.id) showChildren = false;
-  });
 </script>
 
 <!-- O card é um contêiner com elementos interativos aninhados; a seleção por clique
      é um extra e toda a operação por teclado é tratada globalmente em Shortcuts. -->
-{#snippet metaBadges()}
-  <div class="meta" class:side={store.badgePlacement === 'side'}>
-    {#if task.due_date}
-      <span class="badge due"><BadgeIcon type="due" />{formatDue(task.due_date)}</span>
-    {/if}
-    {#if task.recurrence_freq}
-      <span class="badge repeat"><BadgeIcon type="repeat" />{recurrenceLabel}</span>
-    {/if}
-    {#if checklist.length > 0}
-      <button
-        class="badge sub"
-        bind:this={badgeEl}
-        title="Ver checklist"
-        onclick={toggleChecklist}
-        ondblclick={(event) => event.stopPropagation()}
-      >
-        <BadgeIcon type="sub" />{doneChecklist}/{checklist.length}
-      </button>
-    {/if}
-    {#if children.length > 0}
-      <button
-        class="badge kids"
-        title="Ver cards filhos"
-        onclick={toggleChildren}
-        ondblclick={(event) => event.stopPropagation()}
-      >
-        <BadgeIcon type="kids" />{children.length}
-      </button>
-    {/if}
-  </div>
-{/snippet}
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
 <article
   class="card"
   class:completed={task.completed}
-  class:lean
   class:npc-dead={npc?.status === 'dead'}
   class:dragover={dragOver}
   class:drop-before={dragOver && dropPlace === 'before'}
   class:drop-after={dragOver && dropPlace === 'after'}
   class:selected={store.selectedTaskId === task.id ||
     (store.showMesa && store.mesaActiveId === task.id)}
-  class:project-colored={global}
-  style="--card-color: {projectColor}"
   data-task-id={task.id}
   data-mesa-item={store.showMesa ? task.id : undefined}
   bind:this={cardEl}
@@ -508,28 +159,11 @@
   ondragleave={() => (dragOver = false)}
   ondrop={onDrop}
   onclick={() => store.selectTask(task.id)}
-  ondblclick={() =>
-    global ? store.openTaskInProject(task.campaign_id, task.id, sheetInline) : store.openTask(task.id, sheetInline)}
+  ondblclick={() => store.openTask(task.id, sheetInline)}
   oncontextmenu={openMenu}
 >
   <div class="top">
     <span class="title">{task.title}</span>
-    {#if !lean && categories.length > 0}
-      <div
-        class="cats"
-        title={categories.map((category) => category.name).join(', ')}
-      >
-        {#each shownCategories as category (category.id)}
-          <span class="cat" style="--c: {category.color}">{category.name}</span>
-        {/each}
-        {#if extraCategories > 0}
-          <span class="cat more">+{extraCategories}</span>
-        {/if}
-      </div>
-    {/if}
-    {#if hasMeta && store.badgePlacement === 'side'}
-      {@render metaBadges()}
-    {/if}
   </div>
 
   {#if encounter && (task.encounter_summary || place)}
@@ -666,17 +300,9 @@
     {/if}
   {/if}
 
-  {#if showProject && project && !lean}
-    <span class="project" style="--c: {projectColor}">{projectLabel}</span>
-  {/if}
-
-  {#if lean && !npcCard && !encounter && task.notes.trim()}
+  {#if !npcCard && !encounter && task.notes.trim()}
     <!-- Acervo da campanha: a nota é a descrição do card (facção, local…). -->
     <p class="notes" title={task.notes}>{notesPreview(task.notes)}</p>
-  {/if}
-
-  {#if hasMeta && store.badgePlacement === 'below'}
-    {@render metaBadges()}
   {/if}
 </article>
 
@@ -699,120 +325,9 @@
     <button role="menuitem" onclick={menuEdit}>
       <Icon name="pencil" size="1em" /> Editar
     </button>
-    {#if !lean}
-      <button role="menuitem" onclick={menuCategories}>
-        <Icon name="tag" size="1em" /> Categorias
-      </button>
-      <button role="menuitem" onclick={menuChecklist}>
-        <Icon name="checklist" size="1em" /> Checklist
-      </button>
-    {/if}
     <button role="menuitem" class="danger" onclick={menuDelete}>
       <Icon name="trash" size="1em" /> Excluir
     </button>
-  </div>
-{/if}
-
-{#if showCategories}
-  <button
-    class="pop-backdrop"
-    aria-label="Fechar categorias"
-    onclick={closeCategories}
-  ></button>
-  <div
-    class="cat-pop"
-    style="left: {catsLeft}px; top: {catsTop}px"
-    role="dialog"
-    aria-label="Categorias do card"
-  >
-    <span class="pop-head">Categorias</span>
-    <ul>
-      {#each projectCategories as category (category.id)}
-        <li>
-          <button
-            class="cat-row"
-            class:active={store.hasCategory(task.id, category.id)}
-            title="Aplicar/remover categoria"
-            onclick={() => store.toggleTaskCategory(task.id, category.id)}
-          >
-            <span class="cat-dot" style="--c: {category.color}"></span>
-            <span class="cat-label">{category.name}</span>
-            {#if store.hasCategory(task.id, category.id)}
-              <span class="cat-check">✓</span>
-            {/if}
-          </button>
-        </li>
-      {:else}
-        <li class="cat-empty">Nenhuma categoria neste projeto</li>
-      {/each}
-    </ul>
-    <form class="pop-add" onsubmit={addCategory}>
-      <input bind:value={newCategory} placeholder="Nova categoria" />
-      <button type="submit" class="primary" title="Criar categoria" aria-label="Criar categoria">
-        +
-      </button>
-    </form>
-  </div>
-{/if}
-
-{#if showChecklist}
-  <button class="pop-backdrop" aria-label="Fechar checklist" onclick={closeChecklist}></button>
-  <div
-    class="checklist-pop"
-    style="left: {popLeft}px; top: {popTop}px"
-    role="dialog"
-    aria-label="Checklist"
-    bind:this={popEl}
-  >
-    <span class="pop-head">Checklist</span>
-    <ul>
-      {#each checklist as item (item.id)}
-        <li>
-          <button
-            class="check-row"
-            class:done={item.done}
-            title={item.done ? 'Desmarcar' : 'Marcar como concluído'}
-            onclick={() => store.updateChecklistItem(item.id, { done: !item.done })}
-          >
-            <span class="check" class:done={item.done}>{item.done ? '✓' : ''}</span>
-            <span class="check-label">{item.content}</span>
-          </button>
-        </li>
-      {/each}
-    </ul>
-    <form class="pop-add" onsubmit={addChecklistItem}>
-      <input bind:value={newItem} bind:this={addInputEl} placeholder="Novo item" />
-      <button type="submit" class="primary" title="Adicionar item" aria-label="Adicionar item">
-        +
-      </button>
-    </form>
-  </div>
-{/if}
-
-{#if showChildren}
-  <button class="pop-backdrop" aria-label="Fechar cards filhos" onclick={closeChildren}></button>
-  <div
-    class="checklist-pop"
-    style="left: {kidsLeft}px; top: {kidsTop}px"
-    role="dialog"
-    aria-label="Cards filhos"
-  >
-    <span class="pop-head">Cards filhos</span>
-    <ul>
-      {#each children as child (child.id)}
-        <li>
-          <button
-            class="check-row"
-            class:done={child.completed}
-            title="Abrir card"
-            onclick={() => store.openTask(child.id)}
-          >
-            <span class="check" class:done={child.completed}>{child.completed ? '✓' : ''}</span>
-            <span class="check-label">{child.title}</span>
-          </button>
-        </li>
-      {/each}
-    </ul>
   </div>
 {/if}
 
@@ -821,8 +336,8 @@
     position: relative;
     display: flex;
     flex-direction: column;
-    gap: var(--board-card-gap, 8px);
-    padding: var(--board-card-pad, 10px);
+    gap: 0;
+    padding: 8px 10px;
     font-size: var(--board-card-font, 14px);
     border: 1px solid var(--border);
     border-radius: 8px;
@@ -832,12 +347,6 @@
 
   .card:active {
     cursor: grabbing;
-  }
-
-  /* Card de campanha: só o título, sem checklist, balões nem chips. */
-  .card.lean {
-    gap: 0;
-    padding: 8px 10px;
   }
 
 
@@ -867,20 +376,10 @@
   }
 
   /* Borda vermelha no balão dos filhos quando a conclusão do pai é bloqueada. */
-  .badge.blocked {
-    box-shadow: 0 0 0 1.5px var(--danger);
-  }
 
-  .checklist-pop.blocked {
-    border-color: var(--danger);
-    box-shadow: 0 0 0 1px var(--danger);
-  }
 
   /* Cards de vários projetos recebem a cor do projeto para diferenciar a
      qual campanha cada um pertence. */
-  .card.project-colored {
-    background: color-mix(in srgb, var(--card-color) 16%, var(--panel-2));
-  }
 
   /* Seleção (clique ou teclado): o mesmo anel de foco do app, chapado sobre
      a borda. O `box-shadow` por fora era cortado pela rolagem da coluna. */
@@ -1089,143 +588,25 @@
 
   /* Categorias ao lado direito do título, em tamanho menor. O visual de cada
      chip (estilo/raio) é global e configurável em `app.css`/Configurações. */
-  .cats {
-    display: flex;
-    flex: 0 1 auto;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    gap: 3px;
-    max-width: 52%;
-  }
 
 
 
   /* Balão de categorias aberto pelo menu de contexto. */
-  .cat-pop {
-    position: fixed;
-    z-index: 1001;
-    width: 230px;
-    max-height: 300px;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    padding: 10px;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    background: var(--panel);
-    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
-    overflow: hidden;
-  }
 
-  .cat-pop ul {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
 
-  .cat-row {
-    width: 100%;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 5px 6px;
-    background: transparent;
-    border-color: transparent;
-    border-radius: 6px;
-    text-align: left;
-  }
 
-  .cat-row:hover,
-  .cat-row:focus {
-    background: var(--panel-2);
-    border-color: var(--border);
-  }
 
-  .cat-row.active {
-    background: var(--accent-soft);
-  }
 
-  .cat-dot {
-    flex: 0 0 auto;
-    width: 9px;
-    height: 9px;
-    border-radius: 50%;
-    background: var(--c);
-  }
 
-  .cat-label {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
 
-  .cat-check {
-    color: var(--accent);
-  }
 
-  .cat-empty {
-    padding: 4px 6px;
-    color: var(--muted);
-    font-size: 12px;
-  }
 
-  .project {
-    align-self: flex-start;
-    max-width: 100%;
-    padding-left: 6px;
-    border-left: 3px solid var(--c, var(--border));
-    color: var(--muted);
-    font-size: 11px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
 
-  .check {
-    flex: 0 0 auto;
-    width: 18px;
-    height: 18px;
-    padding: 0;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 5px;
-    /* Fundo opaco e borda clara, independentes da cor do projeto: o checkbox
-       fica sempre visível (não some sobre o fundo colorido do card). */
-    background: var(--panel);
-    border: 1px solid var(--muted);
-    color: var(--muted);
-    font-size: 12px;
-    line-height: 1;
-  }
 
-  .check.done {
-    background: var(--ok);
-    border-color: var(--ok);
-    color: #05130b;
-  }
 
-  .meta {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-  }
 
   /* Balões ao lado do título: mesma linha, encostados à direita. Limitamos a
      largura para o título não sumir e permitimos quebra em cards estreitos. */
-  .meta.side {
-    flex: 0 1 auto;
-    justify-content: flex-end;
-    max-width: 60%;
-  }
 
   /* Menu de contexto (botão direito no card). */
   .menu-backdrop {
@@ -1278,121 +659,19 @@
     color: var(--danger);
   }
 
-  .pop-backdrop {
-    position: fixed;
-    inset: 0;
-    z-index: 1000;
-    padding: 0;
-    border: none;
-    border-radius: 0;
-    background: transparent;
-    cursor: default;
-  }
 
-  .pop-backdrop:hover {
-    border: none;
-  }
 
-  .checklist-pop {
-    position: fixed;
-    z-index: 1001;
-    width: 240px;
-    max-height: 280px;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    padding: 10px;
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    background: var(--panel);
-    box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
-    overflow: hidden;
-  }
 
-  .pop-head {
-    font-size: 12px;
-    color: var(--muted);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-  }
 
-  .checklist-pop ul {
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-  }
 
-  .check-row {
-    width: 100%;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 4px 6px;
-    background: transparent;
-    border-color: transparent;
-    border-radius: 6px;
-    text-align: left;
-  }
 
   /* Hover e foco trocam o fundo; o anel de foco é o padrão do app
      (`button:focus-visible` em app.css), inclusive na navegação j/k. */
-  .check-row:hover,
-  .check-row:focus {
-    background: var(--panel-2);
-    border-color: var(--border);
-  }
 
-  .check-label {
-    flex: 1;
-    word-break: break-word;
-  }
 
-  .check-row.done .check-label {
-    color: var(--muted);
-    text-decoration: line-through;
-  }
 
-  .pop-add {
-    display: flex;
-    gap: 6px;
-  }
 
-  .pop-add input {
-    flex: 1;
-    min-width: 0;
-    padding: 5px 7px;
-  }
 
-  .pop-add button {
-    flex: 0 0 auto;
-    padding: 5px 10px;
-  }
 
-  .checklist-pop .check {
-    flex: 0 0 auto;
-    width: 18px;
-    height: 18px;
-    padding: 0;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 5px;
-    background: var(--panel);
-    border: 1px solid var(--muted);
-    color: var(--muted);
-    font-size: 12px;
-    line-height: 1;
-  }
 
-  .checklist-pop .check.done {
-    background: var(--ok);
-    border-color: var(--ok);
-    color: #05130b;
-  }
 </style>

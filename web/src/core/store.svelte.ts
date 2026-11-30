@@ -343,8 +343,6 @@ class Store {
   pendingNewTask = $state(false);
   /** Seção que deve abrir o composer de novo card (campanha: a primeira). */
   pendingNewSectionId = $state<string | null>(null);
-  /** Pedido do atalho `t`: abrir o checklist do card selecionado. */
-  pendingChecklist = $state(false);
   /**
    * Item focado pela navegação hjkl dentro da aba da Mesa (id do card, da
    * ficha, da sessão ou do item de catálogo). Zera ao trocar de aba.
@@ -352,8 +350,6 @@ class Store {
   mesaActiveId = $state<string | null>(null);
   /** Pedido do atalho `n` na Mesa: abrir o composer da aba em exibição. */
   pendingMesaComposer = $state(false);
-  /** Tarefa cujo balão de checklist está aberto (coordena o keymap global). */
-  checklistTaskId = $state<string | null>(null);
   loading = $state(false);
   error = $state<string | null>(null);
   /** Se o WebSocket de tempo real está conectado. */
@@ -2795,11 +2791,6 @@ class Store {
     this.pendingNewTask = true;
   }
 
-  /** Atalho `t`: pede abrir o checklist do card selecionado. */
-  requestChecklist(): void {
-    this.pendingChecklist = true;
-  }
-
   async refresh(): Promise<void> {
     const pid = this.activeCampaignId;
     if (!pid) {
@@ -3266,7 +3257,6 @@ class Store {
     this.checklistItems = this.checklistItems.filter((c) => !ids.has(c.card_id));
     if (this.selectedTaskId && ids.has(this.selectedTaskId)) this.selectedTaskId = null;
     if (this.editingTaskId && ids.has(this.editingTaskId)) this.editingTaskId = null;
-    if (this.checklistTaskId && ids.has(this.checklistTaskId)) this.checklistTaskId = null;
 
     this.scheduleRemoval({
       key: id,
