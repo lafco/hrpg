@@ -24,17 +24,32 @@ jobs:
         with:
           workspaces: .
 
-      - name: SPA (build, testes e tipos)
-        run: |
-          npm --prefix web ci
-          npm --prefix web run build
-          npm --prefix web test
-          npm --prefix web run check
+      # Passos separados: quando um trava, o log diz qual.
+      - name: Dependências da SPA
+        timeout-minutes: 5
+        run: npm --prefix web ci
 
-      - name: Rust
-        run: |
-          cargo test --workspace
-          cargo build -p hrpg-server --features embed
+      - name: Build da SPA
+        timeout-minutes: 5
+        run: npm --prefix web run build
+
+      - name: Testes da SPA
+        timeout-minutes: 5
+        env:
+          CI: true
+        run: npm --prefix web test
+
+      - name: Tipos da SPA
+        timeout-minutes: 5
+        run: npm --prefix web run check
+
+      - name: Testes do Rust
+        timeout-minutes: 15
+        run: cargo test --workspace
+
+      - name: Binário com a SPA embutida
+        timeout-minutes: 15
+        run: cargo build -p hrpg-server --features embed
 
       # O smoke usa o binário de debug e um banco em mktemp (nunca o real).
       - name: Smoke da API
