@@ -646,7 +646,7 @@ dependencies = [
 
 [[package]]
 name = "hrpg"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "axum",
@@ -664,7 +664,7 @@ dependencies = [
 
 [[package]]
 name = "hrpg-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "axum",
@@ -680,7 +680,7 @@ dependencies = [
 
 [[package]]
 name = "hrpg-server"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "anyhow",
  "axum",
@@ -703,7 +703,7 @@ dependencies = [
 
 [[package]]
 name = "hrpg-shared"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "chrono",
  "regex",
