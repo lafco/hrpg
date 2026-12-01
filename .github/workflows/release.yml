@@ -80,6 +80,17 @@ jobs:
           curl -fsS http://127.0.0.1:8899/health
           kill %1
 
+      - name: Instalar o pacote num HOME falso
+        if: matrix.alvo == 'linux-x86_64'
+        shell: bash
+        run: |
+          FAKE=$(mktemp -d)
+          tar -xzf dist/hrpg-linux-x86_64.tar.gz -C "$FAKE"
+          HOME="$FAKE" XDG_DATA_HOME="$FAKE/.local/share" XDG_CONFIG_HOME="$FAKE/.config" \
+            bash "$FAKE/hrpg-linux-x86_64/install.sh" --no-service
+          "$FAKE/.local/bin/hrpg-server" --version
+          test -f "$FAKE/.local/share/icons/hicolor/scalable/apps/hrpg.svg"
+
       # Cada alvo sobe o seu checksum: `merge-multiple` do download sobrescreve
       # arquivo de mesmo nome, então o SHA256SUMS final é montado depois.
       - name: Renomear checksum do alvo

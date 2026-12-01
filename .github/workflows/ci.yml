@@ -49,8 +49,31 @@ jobs:
 
       - name: Binário com a SPA embutida
         timeout-minutes: 15
-        run: cargo build -p hrpg-server --features embed
+        run: cargo build --release -p hrpg-server --features embed
 
       # O smoke usa o binário de debug e um banco em mktemp (nunca o real).
       - name: Smoke da API
         run: bash scripts/smoke.sh
+
+      # O pacote é o que o usuário baixa: instalar num HOME falso garante que
+      # binário, atalho e ícone chegam aos lugares certos.
+      - name: Instalar o pacote num HOME falso
+        run: |
+          bash scripts/package.sh linux-x86_64
+          FAKE=$(mktemp -d)
+          tar -xzf dist/hrpg-linux-x86_64.tar.gz -C "$FAKE"
+          HOME="$FAKE" XDG_DATA_HOME="$FAKE/.local/share" XDG_CONFIG_HOME="$FAKE/.config" \
+            bash "$FAKE/hrpg-linux-x86_64/install.sh" --no-service
+          "$FAKE/.local/bin/hrpg-server" --version
+          test -f "$FAKE/.local/share/applications/hrpg.desktop"
+          test -f "$FAKE/.local/share/icons/hicolor/scalable/apps/hrpg.svg"
+          grep -q "^Exec=$FAKE/.local/bin/hrpg-server$" "$FAKE/.local/share/applications/hrpg.desktop"
+
+      # A SPA é exercitada no Chrome headless do runner (26 passos, falha em
+      # erro de console).
+      - name: Interface no Chrome headless
+        timeout-minutes: 10
+        env:
+          CHROME: google-chrome
+          SAIDA: /tmp/hrpg-ui
+        run: bash scripts/ui-check.sh

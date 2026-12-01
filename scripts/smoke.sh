@@ -17,7 +17,7 @@ cd "$ROOT"
 BIN="${BIN:-$ROOT/target/debug/hrpg-server}"
 [ -x "$BIN" ] || cargo build -p hrpg-server
 
-PORTA="${PORTA:-8796}"
+PORTA="${PORTA:-$(( 20000 + RANDOM % 20000 ))}"
 BASE="http://127.0.0.1:$PORTA"
 DIR="$(mktemp -d /tmp/hrpg-XXXXXX)"
 
@@ -38,6 +38,13 @@ PID=$!
 
 for _ in $(seq 1 60); do
   if curl -fsS "$BASE/health" >/dev/null 2>&1; then break; fi
+  # Porta ocupada: o binário abre o navegador no servidor existente e sai com
+  # zero, então o PID é o que diz se o smoke subiu de verdade.
+  if ! kill -0 "$PID" 2>/dev/null; then
+    echo "servidor saiu na subida (porta $PORTA ocupada?)" >&2
+    cat "$DIR/servidor.log" >&2
+    exit 1
+  fi
   sleep 0.5
 done
 if ! curl -fsS "$BASE/health" >/dev/null 2>&1; then

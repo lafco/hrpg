@@ -50,6 +50,8 @@ mkdir -p "$STAGE" dist
 
 if [[ "$alvo" == windows-* ]]; then
   cp "$binario" "$STAGE/hrpg.exe"
+  # Ícone do atalho do Menu Iniciar/Área de Trabalho (o .exe não embute nada).
+  cp deploy/hrpg.ico "$STAGE/hrpg.ico"
 
   # `start /min` abre o servidor minimizado e ele mesmo abre o navegador.
   cat > "$STAGE/hrpg.bat" <<'BAT'
@@ -112,11 +114,15 @@ TXT
   if command -v zip >/dev/null 2>&1; then
     ( cd dist && zip -qr "hrpg-$alvo.zip" "hrpg-$alvo" )
   elif command -v powershell.exe >/dev/null 2>&1; then
+    # Sem o `/*`: o zip precisa manter a pasta do pacote na raiz, que é o que
+    # o instalador do Windows espera encontrar ao extrair.
     powershell.exe -NoProfile -Command \
-      "Compress-Archive -Path 'dist/hrpg-$alvo/*' -DestinationPath 'dist/hrpg-$alvo.zip' -Force"
+      "Compress-Archive -Path 'dist/hrpg-$alvo' -DestinationPath 'dist/hrpg-$alvo.zip' -Force"
   else
-    python3 -c "import shutil,sys; shutil.make_archive(sys.argv[1], 'zip', sys.argv[2])" \
-      "dist/hrpg-$alvo" "$STAGE"
+    # `base_dir` mantém a pasta do pacote na raiz do zip: o instalador do
+    # Windows espera uma única pasta para extrair.
+    python3 -c "import shutil,sys; shutil.make_archive(sys.argv[1], 'zip', sys.argv[2], sys.argv[3])" \
+      "dist/hrpg-$alvo" "dist" "hrpg-$alvo"
   fi
   pacote="dist/hrpg-$alvo.zip"
   rm -rf "$STAGE"
@@ -130,6 +136,7 @@ else
   cp deploy/install.sh "$STAGE/install.sh"
   cp deploy/hrpg.desktop.in "$STAGE/hrpg.desktop"
   cp deploy/hrpg-server.service.in "$STAGE/hrpg-server.service"
+  cp deploy/hrpg.svg "$STAGE/hrpg.svg"
   chmod +x "$STAGE/install.sh" 2>/dev/null || true
   chmod +x "$STAGE/hrpg-linux-x86_64" "$STAGE/hrpg" 2>/dev/null || true
 

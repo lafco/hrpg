@@ -45,6 +45,7 @@ if [[ "$acao" == remover ]]; then
     systemctl --user disable --now "$UNIT" 2>/dev/null || true
   fi
   rm -f "$UNIT_DIR/$UNIT" "$BIN_DIR/$BINARIO_INSTALADO" "$APPS_DIR/$ATALHO"
+  rm -f "${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/scalable/apps/hrpg.svg"
   if tem_systemctl; then systemctl --user daemon-reload 2>/dev/null || true; fi
   echo "hrpg removido. Banco e imagens continuam em ${XDG_DATA_HOME:-$HOME/.local/share}/hrpg"
   exit 0
@@ -63,9 +64,22 @@ mkdir -p "$BIN_DIR" "$APPS_DIR"
 install -m 0755 "$BINARIO" "$BIN_DIR/$BINARIO_INSTALADO"
 echo "binário: $BIN_DIR/$BINARIO_INSTALADO"
 
+# Ícone do menu: o .desktop aponta para `hrpg`, então o SVG precisa existir em
+# hicolor/scalable/apps (nome sem extensão e sem tamanho).
+if [[ -f "$AQUI/hrpg.svg" ]]; then
+  ICON_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor/scalable/apps"
+  mkdir -p "$ICON_DIR"
+  cp "$AQUI/hrpg.svg" "$ICON_DIR/hrpg.svg"
+  command -v gtk-update-icon-cache >/dev/null 2>&1 &&
+    gtk-update-icon-cache -q -t "${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor" 2>/dev/null || true
+  echo "ícone: $ICON_DIR/hrpg.svg"
+fi
+
 # Atalho no menu: abre o app no navegador (o servidor é o serviço, não o atalho).
 if [[ -f "$AQUI/hrpg.desktop" ]]; then
-  cp "$AQUI/hrpg.desktop" "$APPS_DIR/$ATALHO"
+  # A .desktop do pacote usa @BIN@; o caminho absoluto é obrigatório aqui (a
+  # entrada não expande ~ nem procura no PATH).
+  sed "s|@BIN@|$BIN_DIR/$BINARIO_INSTALADO|g" "$AQUI/hrpg.desktop" > "$APPS_DIR/$ATALHO"
   chmod 0644 "$APPS_DIR/$ATALHO"
   command -v update-desktop-database >/dev/null 2>&1 &&
     update-desktop-database "$APPS_DIR" 2>/dev/null || true
