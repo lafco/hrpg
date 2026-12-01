@@ -151,6 +151,9 @@ nix shell nixpkgs#chromium -c CHROME=chromium bash scripts/ui-check.sh  # SPA no
 cd web && npm run check           # svelte-check + tsc
 ```
 
+O `ui-check.sh` precisa de Chrome/Chromium e de Node 22+ (usa o `WebSocket`
+global para falar CDP sem dependência). O build e os testes rodam no Node 20.
+
 ## Licença
 
 MIT — veja [`LICENSE`](LICENSE).

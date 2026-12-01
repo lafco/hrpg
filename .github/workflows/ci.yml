@@ -14,7 +14,8 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          # 22 pelo WebSocket global: o ui-check fala CDP sem dependência.
+          node-version: 22
           cache: npm
           cache-dependency-path: web/package-lock.json
 
