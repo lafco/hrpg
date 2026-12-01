@@ -5,6 +5,12 @@ binário. Nasceu como o vertical de RPG dentro do kangen e agora é
 aplicação independente — banco próprio, porta própria, deploy próprio, sem
 nenhuma dependência do kangen (nem por path, nem por submodule).
 
+![Mesa](docs/img/primeira-tela.png)
+
+| Ficha | Encontro | Bestiário |
+|---|---|---|
+| ![Ficha](docs/img/ficha.png) | ![Encontro](docs/img/encontro.png) | ![Bestiário](docs/img/bestiario.png) |
+
 ## Rodar
 
 ```sh
@@ -121,21 +127,19 @@ Feito:
 - **Vocabulário** — `campaigns`, `cards`, `notes` e `note_links`, com o
   código acompanhando; sem perfil, calendário, plantas,
   coluna Done, balões, categorias nem editor de vencimento herdados.
-- **Dados** — acervo do kangen importado com `tools/import-arquivo.py`.
+- **Dados** — acervo do kangen importado com `tools/import-arquivo.py`
+  (4 campanhas, 194 cards, 60 vínculos de nota, 22 fichas de NPC, 117 monstros
+  de encontro, 2 canvas) e conferido no banco.
 - **Testes** — 82 passos de API (`scripts/smoke.sh`) e 26 passos de interface
-  no navegador (`scripts/ui-check.sh`), ambos contra banco descartável.
+  no navegador (`scripts/ui-check.sh`), ambos contra banco descartável e os
+  dois rodando no CI.
+- **Instaladores** — zip/tar.gz com `install.sh`, unit do systemd, atalho e
+  ícone; releases publicadas em repositório público.
 
 Falta:
 
-1. **Publicação** — o repositório é privado: decidir se vira público ou se os
-   pacotes vão para um `/baixar` do servidor, para o link da release funcionar
-   para quem chega de fora.
-2. **Verificação visual** — `scripts/ui-check.sh` precisa de Chrome/Chromium na
-   máquina; a última passada foi antes do corte de vocabulário.
-3. **Instalador com UI** (Inno/NSIS no Windows, `.deb`/AppImage no Linux) e
+1. **Instalador com UI** (Inno/NSIS no Windows, `.deb`/AppImage no Linux) e
    assinatura de código — hoje é zip/tar.gz + script.
-4. **Limpeza no kangen** — as tabelas `dnd_*` continuam lá, com os dados; só
-   saem depois de o acervo importado aqui estar validado no uso.
 
 ## Testes
 
@@ -143,6 +147,10 @@ Falta:
 cargo test                        # unidade (Rust)
 cd web && npm test                # unidade (ficha, catálogos)
 bash scripts/smoke.sh             # API de ponta a ponta (banco temporário)
-bash scripts/ui-check.sh          # SPA no Chrome headless (26 passos)
+nix shell nixpkgs#chromium -c CHROME=chromium bash scripts/ui-check.sh  # SPA no Chrome
 cd web && npm run check           # svelte-check + tsc
 ```
+
+## Licença
+
+MIT — veja [`LICENSE`](LICENSE).
