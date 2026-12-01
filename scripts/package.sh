@@ -109,26 +109,24 @@ REMOVER
   %LOCALAPPDATA%\hrpg).
 TXT
 
-  # Zip: `zip` quando existe (Git Bash, WSL), senão PowerShell, senão Python.
+  # Zip: `zip` e Python gravam separador `/`; o PowerShell 5.1 roda no .NET
+  # Framework, que grava `\` e deixa o pacote só abrível no Windows — por isso
+  # ele é o último recurso.
   rm -f "dist/hrpg-$alvo.zip"
   if command -v zip >/dev/null 2>&1; then
     ( cd dist && zip -qr "hrpg-$alvo.zip" "hrpg-$alvo" )
-  elif command -v powershell.exe >/dev/null 2>&1; then
-    # Sem o `/*`: o zip precisa manter a pasta do pacote na raiz, que é o que
-    # o instalador do Windows espera encontrar ao extrair. E `CreateFromDirectory`
-    # em vez de `Compress-Archive`: o PowerShell 5.1 grava as entradas com "\",
-    # o que quebra a extração fora do Windows (aconteceu até a 0.1.0).
+  elif PY="$(command -v python3 || command -v python)"; then
+    # `base_dir` mantém a pasta do pacote na raiz do zip.
+    "$PY" -c "import shutil,sys; shutil.make_archive(sys.argv[1], 'zip', sys.argv[2], sys.argv[3])" \
+      "dist/hrpg-$alvo" "dist" "hrpg-$alvo"
+  else
+    echo "aviso: sem zip nem Python; usando PowerShell 5.1, que grava \\\\ nos nomes" >&2
     powershell.exe -NoProfile -Command \
       "Add-Type -AssemblyName System.IO.Compression.FileSystem; \
        [IO.Compression.ZipFile]::CreateFromDirectory( \
          (Resolve-Path 'dist/hrpg-$alvo').Path, \
          (Join-Path (Resolve-Path 'dist').Path 'hrpg-$alvo.zip'), \
          [IO.Compression.CompressionLevel]::Optimal, \$true)"
-  else
-    # `base_dir` mantém a pasta do pacote na raiz do zip: o instalador do
-    # Windows espera uma única pasta para extrair.
-    python3 -c "import shutil,sys; shutil.make_archive(sys.argv[1], 'zip', sys.argv[2], sys.argv[3])" \
-      "dist/hrpg-$alvo" "dist" "hrpg-$alvo"
   fi
   pacote="dist/hrpg-$alvo.zip"
   rm -rf "$STAGE"

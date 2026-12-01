@@ -62,6 +62,20 @@ jobs:
           HRPG_VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
         run: bash scripts/package.sh "${{ matrix.alvo }}"
 
+      # O zip precisa abrir fora do Windows também: separador invertido (o que
+      # o PowerShell 5.1 grava) vira nome de arquivo literal no Linux/macOS.
+      - name: Zip com separador portátil
+        if: matrix.alvo == 'windows-x86_64'
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = [IO.Compression.ZipFile]::OpenRead("dist/hrpg-windows-x86_64.zip")
+          $ruins = @($zip.Entries | Where-Object { $_.FullName -like '*\*' })
+          $total = $zip.Entries.Count
+          $zip.Dispose()
+          if ($ruins.Count -gt 0) { $ruins.FullName; throw "zip com separador invertido" }
+          "ok: $total entradas, todas com /"
+
       - name: Smoke do binário (Linux)
         if: matrix.alvo == 'linux-x86_64'
         shell: bash
