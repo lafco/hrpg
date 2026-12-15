@@ -48,25 +48,66 @@ STAGE="dist/hrpg-$alvo"
 rm -rf "$STAGE"
 mkdir -p "$STAGE" dist
 
+# A janela própria é uma feature de compilação: um binário sem ela (build sem
+# `--features janela`) só abre no navegador. O próprio `--help` diz se a build
+# tem a janela, então é ele que decide como os lançadores e o LEIA-ME saem.
+# A linha começa em `--janela` (com espaço depois): a variável `HRPG_JANELA`
+# também cita `--janela`, mas não começa com ela.
+JANELA=""
+if "$binario" --help 2>/dev/null | grep -q '^--janela '; then
+  JANELA=1
+fi
+
 if [[ "$alvo" == windows-* ]]; then
   cp "$binario" "$STAGE/hrpg.exe"
   # Ícone do atalho do Menu Iniciar/Área de Trabalho (o .exe não embute nada).
   cp deploy/hrpg.ico "$STAGE/hrpg.ico"
 
-  # `start /min` abre o servidor minimizado e ele mesmo abre o navegador.
-  cat > "$STAGE/hrpg.bat" <<'BAT'
+  # `start /min` abre o servidor minimizado; com a janela, é ela que aparece e
+  # o console fica só de fundo.
+  if [[ -n "$JANELA" ]]; then
+    cat > "$STAGE/hrpg.bat" <<'BAT'
+@echo off
+rem hrpg: sobe o servidor local e abre a janela do app
+start "" /min "%~dp0hrpg.exe" --janela
+BAT
+  else
+    cat > "$STAGE/hrpg.bat" <<'BAT'
 @echo off
 rem hrpg: sobe o servidor local e abre o navegador em http://127.0.0.1:8790
 start "" /min "%~dp0hrpg.exe"
 BAT
+  fi
 
   # Alternativa sem nenhuma janela de console.
-  cat > "$STAGE/hrpg.vbs" <<'VBS'
+  if [[ -n "$JANELA" ]]; then
+    cat > "$STAGE/hrpg.vbs" <<'VBS'
+' hrpg sem janela de console: sobe o servidor e abre a janela do app.
+Set shell = CreateObject("WScript.Shell")
+shell.CurrentDirectory = CreateObject("Scripting.FileSystemObject").GetParentFolderName(WScript.ScriptFullName)
+shell.Run """" & shell.CurrentDirectory & "\hrpg.exe"" --janela", 0, False
+VBS
+  else
+    cat > "$STAGE/hrpg.vbs" <<'VBS'
 ' hrpg sem janela: sobe o servidor local e abre o navegador.
 Set shell = CreateObject("WScript.Shell")
 shell.CurrentDirectory = CreateObject("Scripting.FileSystemObject").GetParentFolderName(WScript.ScriptFullName)
 shell.Run """" & shell.CurrentDirectory & "\hrpg.exe""", 0, False
 VBS
+  fi
+
+  # O que o atalho e os lançadores fazem depende de a build ter a janela.
+  if [[ -n "$JANELA" ]]; then
+    ABRE_APP="abre a janela do app"
+    SEM_INSTALAR="Para rodar sem instalar nada: duplo clique em hrpg.bat (o console
+  fica minimizado e a janela do app abre por cima) ou em hrpg.vbs (sem
+  janela de console nenhuma)."
+  else
+    ABRE_APP="abre o app no navegador"
+    SEM_INSTALAR="Para rodar sem instalar nada: duplo clique em hrpg.bat (uma janela de
+  console minimizada fica aberta) ou em hrpg.vbs (sem janela nenhuma); a
+  interface abre no navegador, em http://127.0.0.1:8790."
+  fi
 
   cat > "$STAGE/LEIA-ME.txt" <<TXT
 hrpg $VERSAO
@@ -78,12 +119,13 @@ precisa instalar Rust, Python, Node nem banco de dados.
 
 INSTALAR
   1. Crie a pasta %LOCALAPPDATA%\Programs\hrpg e descompacte este zip nela.
-  2. Dê duplo clique em hrpg.bat (ou hrpg.vbs, sem janela de console).
-     Uma janela de console minimizada fica aberta enquanto o app roda.
-  3. O navegador abre em http://127.0.0.1:8790.
+  2. Dê duplo clique em hrpg.bat (ou hrpg.vbs, sem janela de console): ele
+     $ABRE_APP.
 
   Para abrir com o Windows: tecle Win+R, digite  shell:startup  e ponha um
   atalho de hrpg.vbs nessa pasta.
+
+  $SEM_INSTALAR
 
 ONDE FICAM OS DADOS
   Banco:    %LOCALAPPDATA%\hrpg\hrpg.db
@@ -105,8 +147,8 @@ ACESSAR DO CELULAR NA MESMA REDE
   aberta, prefira um túnel (Tailscale, WireGuard) a expor a porta.
 
 REMOVER
-  Feche a janela do console e apague a pasta hrpg (e, se quiser, os dados em
-  %LOCALAPPDATA%\hrpg).
+  Feche o app (a janela do app ou do console) e apague a pasta hrpg (e, se
+  quiser, os dados em %LOCALAPPDATA%\hrpg).
 TXT
 
   # Zip: `zip` e Python gravam separador `/`; o PowerShell 5.1 roda no .NET
@@ -138,12 +180,22 @@ else
   fi
 
   cp deploy/install.sh "$STAGE/install.sh"
-  cp deploy/hrpg.desktop.in "$STAGE/hrpg.desktop"
+  # `@ARGS@` do .desktop vira `--janela` quando o binário tem a janela; o
+  # `install.sh` só troca o `@BIN@` e limpa o resto.
+  sed "s|@ARGS@|$([[ -n "$JANELA" ]] && echo --janela)|g; s| *$||" \
+    deploy/hrpg.desktop.in > "$STAGE/hrpg.desktop"
   cp deploy/hrpg-server.service.in "$STAGE/hrpg-server.service"
   cp deploy/hrpg.svg "$STAGE/hrpg.svg"
   chmod +x "$STAGE/install.sh" 2>/dev/null || true
   chmod +x "$STAGE/hrpg-linux-x86_64" "$STAGE/hrpg" 2>/dev/null || true
 
+  # Como o app aparece quando é aberto à mão, conforme a build.
+  if [[ -n "$JANELA" ]]; then
+    ABRE_APP="ele cria o banco, sobe em http://127.0.0.1:8790 e abre a janela do app
+  (o atalho do menu faz o mesmo; fechar a janela encerra o processo)"
+  else
+    ABRE_APP="ele cria o banco, sobe em http://127.0.0.1:8790 e abre o navegador"
+  fi
   cat > "$STAGE/LEIA-ME.txt" <<TXT
 hrpg $VERSAO
 ============
@@ -159,7 +211,7 @@ INSTALAR
 
   Para rodar sem instalar nada:
     ./hrpg-linux-x86_64
-  Ele cria o banco, sobe em http://127.0.0.1:8790 e abre o navegador.
+  $ABRE_APP.
 
 ONDE FICAM OS DADOS
   Banco:    \${XDG_DATA_HOME:-~/.local/share}/hrpg/hrpg.db

@@ -28,6 +28,27 @@ migrações, carrega o catálogo embutido (12 classes, 10 espécies, 16
 antecedentes, 77 talentos, 688 itens, 393 magias, 573 monstros), cria os
 projetos internos (`Notas`, `Mesa`) e a campanha inicial, e abre o navegador.
 
+### Janela própria (em vez do navegador)
+
+Com a feature `janela` o mesmo binário abre uma janela nativa (WebKitGTK no
+Linux, WebView2 no Windows, WKWebView no macOS) carregando o mesmo SPA — não
+existe uma segunda interface. No Linux ela exige as libs de sistema do
+`shell.nix`:
+
+```sh
+scripts/build.sh --embed --janela         # entra no nix-shell sozinho
+nix-shell --run './target/debug/hrpg-server --janela'
+```
+
+Se o `hrpg-server` já estiver no ar (serviço do systemd), a janela apenas
+carrega `http://127.0.0.1:8790`; senão ela sobe o servidor no próprio processo e
+fecha junto com a janela. O build padrão, sem a feature, continua abrindo no
+navegador.
+
+A janela não tem a barra do sistema: ela se move pelo grip fino no topo do SPA
+(duplo clique maximiza) e se redimensiona pelas bordas de 6 px. `Alt+F4` fecha.
+Plano e fases em [`docs/PLANO-APP-JANELA.md`](docs/PLANO-APP-JANELA.md).
+
 ## Instalar (sem compilar)
 
 Cada release publica três pacotes com o binário, a SPA embutida e o que o
@@ -68,6 +89,7 @@ Banco e imagens ficam em `~/.local/share/hrpg` (Linux) ou
 | `MEDIA_DIR` | `<dados>/media` | imagens enviadas |
 | `APP_TOKEN` | — | exige Bearer token em `/api/v1` |
 | `HRPG_NO_OPEN` | — | `1` = não abre o navegador no boot |
+| `HRPG_JANELA` | — | `1` = abre a janela própria (exige `--features janela`) |
 | `BACKUP_DIR` | `<dados>/backups` | onde o backup diário grava |
 | `BACKUP_KEEP` | `14` | quantos backups manter |
 | `HRPG_NO_BACKUP` | — | `1` = desliga o backup diário |
@@ -87,6 +109,7 @@ todas as variáveis.
 | `crates/shared/` | tipos de domínio compartilhados entre API e servidor |
 | `server/` | binário: boot, migrações, seed do catálogo, rotas de campanha/notas/canvas, auth, ws |
 | `web/` | SPA (Vite + Svelte 5): Mesa, fichas, encontros, notas e canvas |
+| `scripts/build.sh` | SPA + servidor numa tacada (`--release`, `--embed`, `--janela`) |
 | `scripts/ui-check.sh` | dirige a SPA no Chrome headless e fotografa cada tela |
 | `tools/` | `rpg-flow.py`: exercita a API de ponta a ponta (82 passos) |
 | `scripts/smoke.sh` | sobe um banco temporário e roda o `rpg-flow.py` |

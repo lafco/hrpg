@@ -75,11 +75,12 @@ if [[ -f "$AQUI/hrpg.svg" ]]; then
   echo "ícone: $ICON_DIR/hrpg.svg"
 fi
 
-# Atalho no menu: abre o app no navegador (o servidor é o serviço, não o atalho).
+# Atalho no menu: caminho absoluto, porque o .desktop não expande ~. O @ARGS@
+# vira `--janela` quando o build tem a janela (o pacote já resolveu isso) e
+# fica vazio quando o atalho deve abrir o navegador.
 if [[ -f "$AQUI/hrpg.desktop" ]]; then
-  # A .desktop do pacote usa @BIN@; o caminho absoluto é obrigatório aqui (a
-  # entrada não expande ~ nem procura no PATH).
-  sed "s|@BIN@|$BIN_DIR/$BINARIO_INSTALADO|g" "$AQUI/hrpg.desktop" > "$APPS_DIR/$ATALHO"
+  sed -e "s|@BIN@|$BIN_DIR/$BINARIO_INSTALADO|g" -e 's| *@ARGS@||g' \
+    "$AQUI/hrpg.desktop" > "$APPS_DIR/$ATALHO"
   chmod 0644 "$APPS_DIR/$ATALHO"
   command -v update-desktop-database >/dev/null 2>&1 &&
     update-desktop-database "$APPS_DIR" 2>/dev/null || true

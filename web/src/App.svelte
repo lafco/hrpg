@@ -23,6 +23,96 @@
   import UndoToast from './core/components/UndoToast.svelte';
 
   /**
+   * Janela própria (`hrpg-server --janela`): ela não tem a barra do sistema.
+   * Quem sinaliza isso é a ponte `window.hrpg`, injetada pelo servidor antes de
+   * a página carregar — no navegador ela não existe. Com ela, um grip fino no
+   * topo arrasta a janela e as bordas redimensionam.
+   */
+  let janela = $state(typeof window !== 'undefined' && !!window.hrpg);
+
+  /** Largura da zona (invisível) do grip, altura dela e faixa de borda. */
+  const GRIP_LARGURA = 120;
+  const GRIP_ALTURA = 16;
+  const BORDA = 6;
+
+  type Direcao = 'n' | 's' | 'e' | 'w' | 'ne' | 'nw' | 'se' | 'sw';
+
+  /** Direção de redimensionamento quando o ponteiro está numa das bordas. */
+  function direcaoDaBorda(x: number, y: number): Direcao | null {
+    let direcao = '';
+    if (y <= BORDA) direcao += 'n';
+    else if (y >= window.innerHeight - BORDA) direcao += 's';
+    if (x <= BORDA) direcao += 'w';
+    else if (x >= window.innerWidth - BORDA) direcao += 'e';
+    return (direcao || null) as Direcao | null;
+  }
+
+  /** O ponteiro está na faixa do grip: topo da janela, centro da largura. */
+  function naFaixaDoGrip(e: MouseEvent): boolean {
+    return (
+      e.clientY <= GRIP_ALTURA && Math.abs(e.clientX - window.innerWidth / 2) <= GRIP_LARGURA / 2
+    );
+  }
+
+  /** Controles do conteúdo não podem perder o clique para o arraste. */
+  const INTERATIVO = 'button, input, select, textarea, a, label, [role="button"]';
+
+  function aoPressionar(e: MouseEvent) {
+    const ponte = window.hrpg;
+    if (!ponte || e.button !== 0) return;
+
+    const alvo = e.target instanceof Element ? e.target : null;
+    if (naFaixaDoGrip(e) && !alvo?.closest(INTERATIVO)) {
+      e.preventDefault();
+      e.stopPropagation();
+      // Duplo clique no grip maximiza, como na barra do sistema faria.
+      if (e.detail >= 2) ponte.maximizar();
+      else ponte.mover();
+      return;
+    }
+
+    const direcao = direcaoDaBorda(e.clientX, e.clientY);
+    if (direcao) {
+      e.preventDefault();
+      e.stopPropagation();
+      ponte.redimensionar(direcao);
+    }
+  }
+
+  const CURSOES: Record<Direcao, string> = {
+    n: 'ns-resize',
+    s: 'ns-resize',
+    e: 'ew-resize',
+    w: 'ew-resize',
+    ne: 'nesw-resize',
+    sw: 'nesw-resize',
+    nw: 'nwse-resize',
+    se: 'nwse-resize',
+  };
+
+  /** Cursor de borda/grip: sem ele ninguém descobre que a janela se move. */
+  function aoMoverMouse(e: MouseEvent) {
+    const direcao = direcaoDaBorda(e.clientX, e.clientY);
+    document.body.style.cursor = direcao
+      ? CURSOES[direcao]
+      : naFaixaDoGrip(e)
+        ? 'grab'
+        : '';
+  }
+
+  /** Liga o arraste e o redimensionamento; devolve o desligamento. */
+  function ligarJanela(): () => void {
+    // Captura antes do conteúdo: arrastar não pode virar clique na página.
+    window.addEventListener('mousedown', aoPressionar, true);
+    window.addEventListener('mousemove', aoMoverMouse);
+    return () => {
+      window.removeEventListener('mousedown', aoPressionar, true);
+      window.removeEventListener('mousemove', aoMoverMouse);
+      document.body.style.cursor = '';
+    };
+  }
+
+  /**
    * A campanha abre sempre no board: é o acervo dela (encontros, NPCs, fichas).
    * Não existe Agenda neste app.
    */
@@ -41,6 +131,8 @@
 
   onMount(() => {
     store.initialize();
+    if (!janela) return;
+    return ligarJanela();
   });
 
   // Aplica as preferências de exibição (fonte, tamanhos, balões) globalmente.
@@ -80,6 +172,10 @@
 </script>
 
 <div class="app">
+  {#if janela}
+    <!-- Grip da janela própria: a área de arraste é maior que o desenho. -->
+    <span class="janela-grip" aria-hidden="true"></span>
+  {/if}
   <Sidebar />
   <main
     class="main"
@@ -133,6 +229,23 @@
     display: grid;
     grid-template-columns: var(--sidebar-width, 240px) 1fr;
     height: 100%;
+  }
+
+  /* Grip da janela própria: sem a barra do sistema, esta barrinha fina no topo
+     é a única marca de onde arrastar. A área que arrasta é maior (ver
+     `GRIP_ALTURA`/`GRIP_LARGURA`) e fica transparente. */
+  .janela-grip {
+    position: fixed;
+    top: 4px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 44px;
+    height: 4px;
+    border-radius: 999px;
+    background: var(--muted);
+    opacity: 0.3;
+    pointer-events: none;
+    z-index: 100;
   }
 
   .main {
