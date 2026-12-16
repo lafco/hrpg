@@ -61,19 +61,26 @@ fn argumento_de_linha_de_comando() -> Option<String> {
              MEDIA_DIR      imagens enviadas (padrão: <dados>/media)\n  \
              BIND_ADDR      endereço de escuta (padrão: 127.0.0.1:8790)\n  \
              APP_TOKEN      exige Bearer token em /api/v1\n  \
-             HRPG_NO_OPEN   1 = não abre o navegador no boot\n  \
-             HRPG_JANELA    1 = mesmo que --janela\n\n\
+             HRPG_NO_OPEN   1 = não abre o navegador no boot\n\
+             {}\
              Documentação: README.md",
             versao(),
             if cfg!(feature = "janela") {
-                "[--janela] [--version|--help]"
+                "[--janela] [--url <URL>] [--version|--help]"
             } else {
                 "[--version|--help]"
             },
             if cfg!(feature = "janela") {
-                "--janela       abre a janela própria em vez do navegador\n\n"
+                "--janela       abre a janela própria em vez do navegador\n\
+                 --url <URL>    carrega a janela em outro servidor (implica --janela)\n\n"
             } else {
                 ""
+            },
+            if cfg!(feature = "janela") {
+                "  HRPG_JANELA    1 = mesmo que --janela\n  \
+                 HRPG_URL       URL de outro servidor para a janela (com --janela)\n\n"
+            } else {
+                "\n"
             },
         )),
         _ => None,
@@ -119,7 +126,7 @@ fn main() -> anyhow::Result<()> {
     // Com a janela, o laço de eventos do sistema precisa da main thread: ela
     // fica com a janela e o servidor vai para uma thread própria.
     if pede_janela() {
-        return com_janela(config);
+        return com_janela(config, url_remota()?);
     }
 
     runtime().block_on(servidor(config, Abertura::Navegador))
@@ -135,20 +142,50 @@ fn runtime() -> tokio::runtime::Runtime {
 }
 
 /// `--janela` (ou `HRPG_JANELA=1`) pede janela própria em vez de navegador.
+/// `--url` implica a janela: é o modo de abrir o app contra outro servidor.
 fn pede_janela() -> bool {
-    let por_argumento = std::env::args().skip(1).any(|arg| arg == "--janela");
+    let por_argumento = std::env::args()
+        .skip(1)
+        .any(|arg| arg == "--janela" || arg == "--url" || arg.starts_with("--url="));
     let por_ambiente = std::env::var("HRPG_JANELA")
         .is_ok_and(|valor| !valor.trim().is_empty() && valor.trim() != "0");
     por_argumento || por_ambiente
 }
 
+/// URL de outro servidor para a janela (`--url <URL>` ou `HRPG_URL`). `None` =
+/// a janela usa o servidor local (o do processo ou o que já estiver na porta).
+/// `HRPG_URL` sozinha não abre a janela: um `.env` com ela não pode fazer o
+/// serviço do systemd tentar abrir janela sem sessão gráfica.
+fn url_remota() -> anyhow::Result<Option<String>> {
+    let mut argumentos = std::env::args().skip(1);
+    while let Some(arg) = argumentos.next() {
+        if arg == "--url" {
+            let url = argumentos.next().context(
+                "--url precisa de um endereço (ex.: --url https://minha-maquina.ts.net:8443)",
+            )?;
+            return Ok(Some(url));
+        } else if let Some(url) = arg.strip_prefix("--url=") {
+            if !url.is_empty() {
+                return Ok(Some(url.to_string()));
+            }
+            anyhow::bail!(
+                "--url= precisa de um endereço (ex.: --url=https://minha-maquina.ts.net:8443)"
+            );
+        }
+    }
+    Ok(std::env::var("HRPG_URL")
+        .ok()
+        .map(|url| url.trim().to_string())
+        .filter(|url| !url.is_empty()))
+}
+
 #[cfg(feature = "janela")]
-fn com_janela(config: Config) -> anyhow::Result<()> {
-    janela::rodar(config)
+fn com_janela(config: Config, url: Option<String>) -> anyhow::Result<()> {
+    janela::rodar(config, url)
 }
 
 #[cfg(not(feature = "janela"))]
-fn com_janela(_config: Config) -> anyhow::Result<()> {
+fn com_janela(_config: Config, _url: Option<String>) -> anyhow::Result<()> {
     anyhow::bail!(
         "esta build não tem a janela própria: rode sem --janela para abrir no \
          navegador, ou compile com `cargo build -p hrpg-server --features \

@@ -49,6 +49,50 @@ A janela não tem a barra do sistema: ela se move pelo grip fino no topo do SPA
 (duplo clique maximiza) e se redimensiona pelas bordas de 6 px. `Alt+F4` fecha.
 Plano e fases em [`docs/PLANO-APP-JANELA.md`](docs/PLANO-APP-JANELA.md).
 
+No Linux, fora do Nix, o build com `--janela` exige as libs de desenvolvimento
+do WebKitGTK 4.1 (o `pkg-config` precisa achar `javascriptcoregtk-4.1`,
+`webkit2gtk-4.1`, `gtk+-3.0`, `libsoup-3.0` e `dbus-1`):
+
+| Distro | Pacotes |
+|---|---|
+| NixOS/Nix | o `shell.nix` do repo (o `scripts/build.sh` entra nele sozinho) |
+| Debian/Ubuntu | `pkg-config libwebkit2gtk-4.1-dev libjavascriptcoregtk-4.1-dev libgtk-3-dev libsoup-3.0-dev libdbus-1-dev libssl-dev` |
+| Fedora | `pkgconf-pkg-config webkit2gtk4.1-devel javascriptcoregtk4.1-devel gtk3-devel libsoup3-devel dbus-devel openssl-devel` |
+| Arch | `pkgconf webkit2gtk-4.1 gtk3 libsoup3 dbus openssl` |
+
+O `scripts/build.sh` confere esses módulos antes de compilar: se faltar algum,
+ele diz qual e quais pacotes instalar, em vez de deixar o cargo falhar no build
+script do `javascriptcore-rs-sys`. Em distros que só têm WebKitGTK 4.0 (como
+Ubuntu 22.04), use a release (abre no navegador) ou compile dentro do Nix.
+
+#### Janela apontando para outro servidor
+
+Por padrão a janela usa o servidor local (`127.0.0.1:8790`). `--url <URL>`
+(ou `HRPG_URL` com `--janela`) abre a janela direto em outro servidor — por
+exemplo o seu PC pela URL HTTPS do Tailscale — sem subir nenhum servidor
+local: o SPA carregado de lá fala com a própria origem (API, WebSocket e
+`/media`).
+
+```sh
+hrpg-server --url https://daily.taildfed10.ts.net:8443
+```
+
+O SPA do servidor remoto precisa ser desta versão (com a ponte `window.hrpg`),
+senão a janela abre sem grip e sem bordas. `--url` implica `--janela`; a
+variável `HRPG_URL` sozinha não abre janela (para um `.env` não fazer o serviço
+do systemd abrir janela sem sessão gráfica). Para o atalho do menu já abrir o
+app remoto, aponte o `Exec` para `hrpg-server --url https://...`.
+
+Instalação completa com um comando (Linux; clona/atualiza `~/hrpg`, compila com
+`--embed --janela`, roda o `install.sh` e deixa o atalho do menu com `--url`):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/lafco/hrpg/main/scripts/instalar-janela.sh \
+  | bash -s -- https://daily.taildfed10.ts.net:8443
+```
+
+Sem a URL, o mesmo script instala a janela para o servidor local.
+
 ## Instalar (sem compilar)
 
 Cada release publica três pacotes com o binário, a SPA embutida e o que o

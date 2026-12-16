@@ -68,6 +68,36 @@ if [[ " ${FEATURES[*]-} " != "  " ]]; then
   CARGO_FLAGS+=(--features "$(IFS=,; echo "${FEATURES[*]}")")
 fi
 
+# No Linux o build com janela linka WebKitGTK/GTK 3. Sem as libs de
+# desenvolvimento o cargo falha fundo no build script do `javascriptcore-rs-sys`
+# ("failed to run custom build command for javascriptcore-rs-sys"), sem dizer o
+# que instalar. Aqui a falta vira erro legível, antes de gastar tempo no npm.
+if [[ " ${FEATURES[*]-} " == *" janela "* ]] && [[ "$(uname -s)" == Linux ]]; then
+  faltando=()
+  if ! command -v pkg-config >/dev/null 2>&1; then
+    faltando+=("pkg-config (não encontrado no PATH)")
+  else
+    for modulo in javascriptcoregtk-4.1 webkit2gtk-4.1 gtk+-3.0 libsoup-3.0 dbus-1; do
+      pkg-config --exists "$modulo" 2>/dev/null || faltando+=("$modulo")
+    done
+  fi
+  if [[ ${#faltando[@]} -gt 0 ]]; then
+    cat >&2 <<EOF
+erro: build com --janela no Linux precisa das libs de desenvolvimento do WebKitGTK 4.1.
+Faltando (pkg-config): ${faltando[*]}
+
+Instale conforme a distro:
+  NixOS/Nix     : nix-shell --run 'scripts/build.sh --release --embed --janela'
+  Debian/Ubuntu : sudo apt install pkg-config libwebkit2gtk-4.1-dev libjavascriptcoregtk-4.1-dev libgtk-3-dev libsoup-3.0-dev libdbus-1-dev libssl-dev
+  Fedora        : sudo dnf install pkgconf-pkg-config webkit2gtk4.1-devel javascriptcoregtk4.1-devel gtk3-devel libsoup3-devel dbus-devel openssl-devel
+  Arch          : sudo pacman -S pkgconf webkit2gtk-4.1 gtk3 libsoup3 dbus openssl
+
+Sem essas libs, rode sem --janela para compilar a versão que abre no navegador.
+EOF
+    exit 1
+  fi
+fi
+
 if [[ ! -d web/node_modules ]]; then
   echo "==> web: npm install (dependências ausentes)"
   npm --prefix web install

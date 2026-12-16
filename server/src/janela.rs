@@ -90,28 +90,44 @@ fn direcao_de_redimensionamento(nome: &str) -> Option<ResizeDirection> {
 
 /// Abre a janela e roda até ela ser fechada. Não retorna: o laço de eventos do
 /// sistema toma a main thread.
-pub fn rodar(mut config: Config) -> Result<()> {
-    // A janela só carrega loopback. O token não protege contra quem já está na
-    // máquina, e mantê-lo ligado faria o SPA abrir com 401 — a menos que a build
-    // tenha o `VITE_APP_TOKEN` embutido, que é o caso de quem usa token.
-    config.app_token = None;
+///
+/// `url_remota` (de `--url`/`HRPG_URL`) abre a janela direto num servidor de
+/// outra máquina (ex.: o HTTPS do Tailscale): nenhum servidor local sobe e o
+/// SPA daquele endereço fala com a própria origem (API, WebSocket e `/media`).
+pub fn rodar(mut config: Config, url_remota: Option<String>) -> Result<()> {
+    let url = match url_remota {
+        Some(url) => {
+            anyhow::ensure!(
+                url.starts_with("http://") || url.starts_with("https://"),
+                "a URL da janela precisa começar com http:// ou https://: {url}"
+            );
+            url
+        }
+        None => {
+            // A janela só carrega loopback. O token não protege contra quem já
+            // está na máquina, e mantê-lo ligado faria o SPA abrir com 401 — a
+            // menos que a build tenha o `VITE_APP_TOKEN` embutido, que é o caso
+            // de quem usa token.
+            config.app_token = None;
 
-    let (envio, recepcao) = mpsc::channel::<String>();
-    std::thread::Builder::new()
-        .name("hrpg-server".into())
-        .spawn(move || {
-            let runtime = crate::runtime();
-            if let Err(erro) = runtime.block_on(servidor(config, Abertura::Janela(envio))) {
-                tracing::error!("servidor parou: {erro:#}");
-            }
-        })
-        .context("falha ao criar a thread do servidor")?;
+            let (envio, recepcao) = mpsc::channel::<String>();
+            std::thread::Builder::new()
+                .name("hrpg-server".into())
+                .spawn(move || {
+                    let runtime = crate::runtime();
+                    if let Err(erro) = runtime.block_on(servidor(config, Abertura::Janela(envio))) {
+                        tracing::error!("servidor parou: {erro:#}");
+                    }
+                })
+                .context("falha ao criar a thread do servidor")?;
 
-    // A URL chega quando o servidor está escutando — ou, no caso normal com o
-    // serviço do systemd no ar, quando ele encontra a porta ocupada.
-    let url = recepcao
-        .recv_timeout(Duration::from_secs(30))
-        .map_err(|_| anyhow!("o servidor não subiu em 30 s; veja o log acima"))?;
+            // A URL chega quando o servidor está escutando — ou, no caso normal
+            // com o serviço do systemd no ar, quando ele encontra a porta ocupada.
+            recepcao
+                .recv_timeout(Duration::from_secs(30))
+                .map_err(|_| anyhow!("o servidor não subiu em 30 s; veja o log acima"))?
+        }
+    };
 
     preparar_sistema();
 

@@ -61,6 +61,19 @@ que exige token, o SPA precisa do `VITE_APP_TOKEN` compilado — como já é hoj
   runtime tokio do servidor, então o laço do GTK nunca via nada e o processo
   ficava imune a `timeout`, `systemctl stop` e Ctrl-C.
 
+### Janela contra outro servidor (`--url`)
+
+Sem `--url` a janela usa o servidor local: sobe um no processo ou anexa ao que
+estiver na porta. Com `--url <URL>` (ou `HRPG_URL` com `--janela`) ela carrega o
+SPA de outra máquina — por exemplo o HTTPS do Tailscale serve do PC — e nenhum
+servidor local sobe. Como a página vem daquele endereço, API, WebSocket e
+`/media` são mesma origem, sem CORS nem proxy: é a forma de ter o mesmo app de
+janela vendo o acervo do PC sem copiar o banco.
+
+`--url` implica `--janela`; `HRPG_URL` sozinha não, para um `.env` não fazer o
+serviço do systemd tentar abrir janela. O SPA remoto precisa ser desta versão
+(com a ponte `window.hrpg`), senão a janela abre sem grip/bordas.
+
 ### Sem a barra do sistema
 
 `with_decorations(false)`: a janela não tem título nem botões do sistema. O que
@@ -105,6 +118,28 @@ sem script duplicado por variante.
 | 2 | empacotamento: `scripts/build.sh --janela`, `hrpg.desktop` com `Exec=@BIN@ @ARGS@`, lançadores do Windows | feito |
 | 3 | janela sem decoração com grip de arraste e bordas de resize por IPC | feito |
 | 4 | Tauri de volta **só** se instalador nativo e auto-update entrarem no escopo | opcional |
+
+## Dependências de build no Linux
+
+O `wry`/`tao` procuram as libs do sistema por `pkg-config`. Sem elas o erro que
+aparece é o do build script do `javascriptcore-rs-sys` ("failed to run custom
+build command for javascriptcore-rs-sys"), que não diz o que instalar.
+
+Módulos exigidos: `javascriptcoregtk-4.1`, `webkit2gtk-4.1`, `gtk+-3.0`,
+`libsoup-3.0` e `dbus-1`.
+
+| Distro | Pacotes |
+|---|---|
+| NixOS/Nix | o `shell.nix` do repo (`scripts/build.sh --janela` entra nele sozinho) |
+| Debian/Ubuntu | `pkg-config libwebkit2gtk-4.1-dev libjavascriptcoregtk-4.1-dev libgtk-3-dev libsoup-3.0-dev libdbus-1-dev libssl-dev` |
+| Fedora | `pkgconf-pkg-config webkit2gtk4.1-devel javascriptcoregtk4.1-devel gtk3-devel libsoup3-devel dbus-devel openssl-devel` |
+| Arch | `pkgconf webkit2gtk-4.1 gtk3 libsoup3 dbus openssl` |
+
+Para transformar isso em erro legível, o `scripts/build.sh` roda
+`pkg-config --exists` nesses módulos antes de compilar e, se faltar algum, lista
+o módulo e os pacotes por distro (e sai antes de rodar o `npm run build`).
+Distros que só têm WebKitGTK 4.0 (Ubuntu 22.04) ficam de fora do build com
+janela: use a release no navegador ou compile dentro do Nix.
 
 ## Riscos conhecidos
 
